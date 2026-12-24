@@ -37,6 +37,7 @@ const ICONS = {
   phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   swap: '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
   locate: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>'
 };
 const ico = (n, s = 22, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -48,13 +49,16 @@ const TAB_ORDER = ['pass', 'journey', 'trains', 'safety'];
 const COMMUTES = [15, 30, 45, 60, 90];
 const STATION_BUFFER = 30;
 
+// Until someone picks a language, use the first one on their phone that TrainGuard speaks.
+function phoneLang() { return (navigator.languages || [navigator.language || 'en']).map(l => String(l).slice(0, 2).toLowerCase()).find(l => I18N[l]) || 'en'; }
+
 const state = {
   tab: 'pass', tripId: null, flipped: false, big: false, sun: false, sheet: null,
-  lang: store.get(KEY.lang, 'en'), theme: store.get(KEY.theme, 'dark'),
+  lang: store.get(KEY.lang, null) || phoneLang(), theme: store.get(KEY.theme, 'dark'),
   sound: store.get(KEY.sound, 'true') === 'true', haptics: store.get(KEY.haptic, 'true') === 'true',
   commute: parseInt(store.get(KEY.commute, '30'), 10) || 30,
   gps: store.get(KEY.gps, 'false') === 'true', backup: store.get(KEY.backup, 'false') === 'true', // off until asked for, because each one triggers a permission prompt
-  add: {}, pay: {}, share: { seat: true, pnr: false },
+  add: {}, form: {}, pay: {}, share: { seat: true, pnr: false },
   find: { from: null, to: null, fromText: '', toText: '', date: '', results: null, error: '', no: '', noError: '', touched: false, general: store.get(KEY.general, 'false') === 'true' },
   sched: null, live: null
 };
@@ -95,7 +99,7 @@ function notShown(t) {
 const stationLabel = code => { const s = TT && code ? ttStation(TT, code) : null; return s ? `${s.name} (${code})` : code || ''; };
 function resolveStation(text) {
   if (!TT || !text) return null;
-  const m = String(text).match(/\(([A-Z]{2,5})\)\s*$/);
+  const m = String(text).match(/\(([A-Z]{1,5})\)\s*$/);
   if (m && ttStation(TT, m[1])) return m[1];
   const hit = ttFindStations(TT, text, 1)[0];
   return hit ? hit.code : null;
@@ -137,7 +141,7 @@ function validShared(s) {
   const berthNo = ok(s.berthNo, /^\d{1,3}$/);
   const name = typeof s.name === 'string' ? s.name.replace(/[^\p{L} .']/gu, '').slice(0, 40) : null;
   const passenger = { name, coach, berthNo, berthType: coach && berthNo ? getBerthTypeFromNumber(berthNo, coach) : null, status: coach ? { code: 'CNF', number: null } : null };
-  return { trainNo: s.trainNo, trainName: typeof s.trainName === 'string' ? s.trainName.replace(/[^\p{L}\d .\-]/gu, '').slice(0, 50).toUpperCase() : null, time, time12: fmt(time), fromStn: ok(s.fromStn, /^[A-Z]{2,5}$/), toStn: ok(s.toStn, /^[A-Z]{2,5}$/), date: dateISO, dateISO, departureDate: null, coach, berthNo, berthType: passenger.berthType, pnr: ok(s.pnr, /^\d{10}$/), status: passenger.status, passengers: coach || name ? [passenger] : [], classCode: null, className: null, fare: null, missing: [] };
+  return { trainNo: s.trainNo, trainName: typeof s.trainName === 'string' ? s.trainName.replace(/[^\p{L}\d .\-]/gu, '').slice(0, 50).toUpperCase() : null, time, time12: fmt(time), fromStn: ok(s.fromStn, /^[A-Z]{1,5}$/), toStn: ok(s.toStn, /^[A-Z]{1,5}$/), date: dateISO, dateISO, departureDate: null, coach, berthNo, berthType: passenger.berthType, pnr: ok(s.pnr, /^\d{10}$/), status: passenger.status, passengers: coach || name ? [passenger] : [], classCode: null, className: null, fare: null, missing: [] };
 }
 function readSharedLink() {
   try {
@@ -172,13 +176,43 @@ function urBase(u) {
   if (!u || !/^\d{5}$/.test(u.trainNo || '')) return null;
   return { trainNo: u.trainNo, trainName: null, time: u.time || null, time12: fmt(u.time), fromStn: u.fromStn, toStn: u.toStn, date: u.dateISO, dateISO: u.dateISO, departureDate: null, coach: null, berthNo: null, berthType: null, pnr: null, status: { code: 'UR', number: null }, passengers: [], classCode: null, className: null, fare: null, missing: [] };
 }
+const BLANK = { trainNo: null, trainName: null, time: null, time12: null, fromStn: null, toStn: null, date: null, dateISO: null, departureDate: null, coach: null, berthNo: null, berthType: null, pnr: null, status: null, passengers: [], classCode: null, className: null, fare: null, missing: [] };
+const FACTS = ['trainNo', 'fromStn', 'toStn', 'dateISO', 'time', 'pnr'];
+/* What someone typed wins over what was read, and says so on the pass. Passengers after the first stay as they were. */
+function withEdit(base, e) {
+  const t = { ...base };
+  for (const k of FACTS) if (k in e) t[k] = e[k] || null;
+  if (t.trainNo !== base.trainNo) t.trainName = null;
+  t.time12 = fmt(t.time); t.date = t.dateISO;
+  const first = base.passengers[0] || {}, status = e.status || null, sameSeat = first.coach === e.coach && first.berthNo === e.berthNo;
+  const p = { name: e.name || null, coach: e.coach || null, berthNo: e.berthNo || null, status, berthType: sameSeat ? first.berthType : e.berthNo ? getBerthTypeFromNumber(e.berthNo, e.coach, first.coach === e.coach ? base.classCode : null) : null };
+  t.passengers = [p, ...base.passengers.slice(1)];
+  if (first.coach !== e.coach) t.classCode = classFromCoach(e.coach);
+  t.className = t.classCode ? CLASS_NAMES[t.classCode] || null : null;
+  return Object.assign(t, { coach: p.coach, berthNo: p.berthNo, berthType: p.berthType, status });
+}
+/* A later message for the same booking often leaves things out, so what's already known fills the gaps, and nothing else. */
+function withKept(base, kept) {
+  const t = { ...base };
+  for (const k of FACTS) if (!t[k] && kept[k]) t[k] = kept[k];
+  if (!t.status && kept.status) for (const k of ['status', 'passengers', 'coach', 'berthNo', 'berthType']) t[k] = kept[k];
+  if (!t.classCode && kept.classCode) { t.classCode = kept.classCode; t.className = kept.className; }
+  if (!t.trainName && kept.trainName) t.trainName = kept.trainName;
+  t.time12 = fmt(t.time);
+  return t;
+}
 function buildTrip(rec) {
-  const base = rec.raw ? parseTicketText(rec.raw) : rec.shared || urBase(rec.ur);
+  let base = rec.raw ? parseTicketText(rec.raw) : rec.shared || urBase(rec.ur) || (rec.edit ? BLANK : null);
   if (!base) return null;
+  if (rec.kept) base = withKept(base, rec.kept);
+  if (rec.edit) base = withEdit(base, rec.edit);
+  if (!base.trainNo) return null;
   // fromLink is only the unsaved trip from a shared link; once saved, it's a shared trip like any other.
-  const t = { ...base, rec, id: rec.id, platform: rec.platform || null, isShared: !!rec.shared, fromLink: rec.id === 'shared', unreserved: !!rec.ur, sample: !!rec.sample, missing: [...(base.missing || [])] };
-  if (!t.time && rec.time) { t.time = rec.time; t.time12 = fmt(rec.time); t.missing = t.missing.filter(m => m !== 'time'); }
-  if (!t.dateISO && rec.dateISO) { t.dateISO = rec.dateISO; t.missing = t.missing.filter(m => m !== 'date'); }
+  const t = { ...base, rec, id: rec.id, platform: rec.platform || null, isShared: !!rec.shared, fromLink: rec.id === 'shared', unreserved: !!rec.ur, sample: !!rec.sample, typed: !!rec.edit };
+  if (!t.time && rec.time) { t.time = rec.time; t.time12 = fmt(rec.time); }
+  if (!t.dateISO && rec.dateISO) t.dateISO = rec.dateISO;
+  // "Boarding At : TIRUR" gives a name where a code should be.
+  if (TT) for (const k of ['fromStn', 'toStn']) if (t[k] && !ttStation(TT, t[k])) t[k] = TT.st.find(x => x[1].toUpperCase() === t[k])?.[0] || t[k];
   t.departureDate = null;
   if (t.time && t.dateISO) { const d = ttDate(t.dateISO), [h, m] = t.time.split(':').map(Number); d.setHours(h, m, 0, 0); t.departureDate = d; }
   t.facts = TT ? ttTrainFacts(TT, t) : null;
@@ -246,6 +280,8 @@ function stageInfo(t) {
   const p = t.passengers[0] || {}, code = t.status?.code;
   if (code === 'CAN') return { tone: 'bad', title: L('canTitle'), sub: L('canBody') };
   if (code === 'WL') return { tone: 'bad', title: L('wlTitle'), sub: L('wlBody'), href: PNR_URL };
+  // A ticket whose status we can't read could be waitlisted, so it never gets "leave by" advice.
+  if (!t.status && !t.isShared) return { tone: 'warn', title: L('statusMissT'), sub: L('statusMissS'), act: 'editTrip' };
   if (!t.time) return { tone: 'warn', title: L('addTimeT'), sub: L('addTimeS'), act: 'editTime' };
   if (!t.dateISO) return { tone: 'warn', title: L('dateMissT'), sub: L('dateMissS'), act: 'editDate' };
   const stage = stageOf(t);
@@ -260,7 +296,7 @@ function stageInfo(t) {
 /* ---------- Views ---------- */
 function statusChip(t) {
   const s = t.status;
-  const [tone, text] = t.unreserved ? ['ok', L('statusUr')] : t.isShared ? ['ok', L('sharedChip')] : !s ?['warn', L('statusUnknown')] : s.code === 'CNF' ? ['ok', L('statusCnf')] : s.code === 'RAC' ? ['warn', L('statusRac', { n: s.number })] : s.code === 'WL' ? ['bad', L('statusWl', { n: s.number })] : ['bad', L('statusCan')];
+  const [tone, text] = t.unreserved ? ['ok', L('statusUr')] : t.isShared && !t.typed ? ['ok', L('sharedChip')] : !s ? ['warn', L('statusUnknown')] : s.code === 'CNF' ? ['ok', L(t.typed ? 'statusTyped' : 'statusCnf')] : s.code === 'RAC' ? ['warn', L('statusRac', { n: s.number })] : s.code === 'WL' ? ['bad', L('statusWl', { n: s.number })] : ['bad', L('statusCan')];
   return `<span class="chip ${tone}"><span class="dot"></span>${esc(text)}</span>`;
 }
 function timetableBanner(t) {
@@ -280,19 +316,26 @@ function signingBanner(t) {
   const d = new Date(signExpiry), date = fmtDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
   return `<div class="banner warn">${ico('alert', 20)}<span>${esc(L('signExpires', { date }))}</span></div>`;
 }
+const langChips = () => `<div class="langs" role="group" aria-label="${esc(L('langLabel'))}">${LANGS.map(([v, l]) => `<button data-act="setLang" data-v="${v}" aria-pressed="${state.lang === v}" lang="${v}">${l}</button>`).join('')}</div>`;
 function viewEmpty() {
-  return `<div class="welcome">${LOGO}
-    <h1>${esc(L('firstT'))}</h1><p>${esc(L('firstS'))}</p>
+  // Only the phone apps can ring an alarm. The website can only put an alert in the calendar.
+  const wake = isNative() ? ['f3T', 'f3S'] : ['f3TWeb', 'f3SWeb'];
+  return `<div class="welcome">${langChips()}
+    <div class="wtop">${LOGO}<h1>${esc(L('firstT'))}</h1></div><p>${esc(L('firstS'))}</p>
+    <button class="btn primary" data-act="add">${ico('copy', 18)}${esc(L('pasteSmsBtn'))}</button>
+    <button class="btn ghost" data-act="typeTicket">${ico('edit', 18)}${esc(L('typeBtn'))}</button>
+    <div class="wlinks"><button class="linkbtn" data-act="findGeneral">${esc(L('noSmsBtn'))}</button><button class="linkbtn" data-act="trySample">${esc(L('trySample'))}</button></div>
     <ul>
       <li>${ico('shield')}<div><b>${esc(L('f1T'))}</b><span>${esc(L('f1S'))}</span></div></li>
       <li>${ico('alert')}<div><b>${esc(L('f2T'))}</b><span>${esc(L('f2S'))}</span></div></li>
-      <li>${ico('alarm')}<div><b>${esc(L('f3T'))}</b><span>${esc(L('f3S'))}</span></div></li>
+      <li>${ico('alarm')}<div><b>${esc(L(wake[0]))}</b><span>${esc(L(wake[1]))}</span></div></li>
     </ul>
-    <button class="btn primary" data-act="add">${esc(L('addYourTicket'))}</button>
-    <button class="btn ghost" data-act="findYourTrain">${ico('search', 18)}${esc(L('noSmsBtn'))}</button>
-    <button class="btn ghost" data-act="trySample">${esc(L('trySample'))}</button>
     <p class="fine">${esc(L('privacy'))}</p></div>`;
 }
+// The code goes beside the time, except where the code is all we have.
+const code2 = (code, name) => code && code !== name ? `<i>${esc(code)}</i>` : '';
+// The nearest train going the same way, in words someone can act on: how far apart, then which one.
+const lookTitle = (t, n) => n.delta ? L(n.delta < 0 ? 'lookBefore' : 'lookAfter', { d: durText(Math.abs(n.delta) * 60000) }) : L('lookSame');
 function viewPass() {
   const t = current();
   if (!t) return viewEmpty();
@@ -309,17 +352,17 @@ function viewPass() {
       <div class="hero-no ${boardingNow ? 'check' : ''}">${esc(t.trainNo)}</div>
       <div class="hero-name">${esc(t.name || (TT ? L('nameUnknown') : ''))}</div>
       ${t.facts?.board ? `<div class="hero-board">${esc(L('coachBoards', { route: t.facts.board }))}</div>` : ''}
-      ${not ? `<button class="notrow" data-act="tabSafety">${ico('alert', 18, 2.4)}<span><b>${esc(L('notTrain', { no: not.no, name: not.name }))}</b><small>${esc(L('leavesHere', { time: fmt(not.dep) }))}</small></span><span class="cv">${ico('chevron', 16)}</span></button>` : ''}
+      ${not ? `<button class="notrow" data-act="tabSafety">${ico('alert', 18, 2.4)}<span><b>${esc(lookTitle(t, not))}</b><small>${esc(L('lookS', { no: not.no, name: not.name, time: fmt(not.dep), yours: t.trainNo }))}</small></span><span class="cv">${ico('chevron', 16)}</span></button>` : ''}
     </div>
     <div class="pb">
       <div class="route">
-        <div class="stn"><b>${esc(t.fromStn || '?')}</b><span>${t.time ? esc(fmt(t.time)) : `<button class="readfix" data-act="editTime">${esc(L('unreadTap'))}</button>`}</span></div>
+        <div class="stn"><b lang="en">${esc(t.fromName)}</b><span>${code2(t.fromStn, t.fromName)}${t.time ? esc(fmt(t.time)) : `<button class="readfix" data-act="editTime">${esc(L('unreadTap'))}</button>`}</span></div>
         <div class="line">${t.facts?.durMin != null ? `<em>${esc(durText(t.facts.durMin * 60000))}</em>` : ''}</div>
-        <div class="stn r"><b>${esc(t.toStn || '?')}</b><span>${t.arrivalDate ? esc(atTime(t.arrivalDate)) : esc(L('timeUnknown'))}</span></div>
+        <div class="stn r"><b lang="en">${esc(t.toName)}</b><span>${code2(t.toStn, t.toName)}${t.arrivalDate ? esc(atTime(t.arrivalDate)) : esc(L('timeUnknown'))}</span></div>
       </div>
       <div class="tiles">
-        <div class="tile"><span class="k">${esc(L('coach'))}</span><span class="v">${esc(t.unreserved ? 'GEN' : p.coach || '—')}</span><span class="s">${esc(t.unreserved ? L('genWhere') : p.coach ? t.className || '' : code === 'RAC' ? L('seatUnknown') : L('noSeat'))}</span></div>
-        <div class="tile"><span class="k">${esc(L('berth'))}</span><span class="v">${esc(seatText(p))}</span><span class="s">${esc(t.unreserved ? L('urSeat') : seatSub)}</span></div>
+        <div class="tile"><span class="k">${esc(L('coach'))}</span><span class="v">${esc(t.unreserved ? 'GEN' : p.coach || '—')}</span><span class="s">${esc(t.unreserved ? L('genWhere') : p.coach ? t.className || '' : code === 'WL' || code === 'CAN' ? L('noSeat') : L('seatUnknown'))}</span></div>
+        <div class="tile"><span class="k">${esc(L('berth'))}</span><span class="v ${seatText(p).length > 3 ? 'small' : ''}">${esc(seatText(p))}</span><span class="s">${esc(t.unreserved ? L('urSeat') : seatSub)}</span></div>
         <button class="tile tap ${t.platform ? 'set' : ''}" data-act="openPlatform"><span class="k">${esc(L('platform'))}</span><span class="v">${esc(t.platform || '—')}</span><span class="s">${esc(t.platform ? L('setByYou') : L('notAnnounced'))}</span></button>
       </div>
       <div class="foot"><span><b>${esc(titleName(p.name) || L('passengerN', { n: 1 }))}</b>${pax.length > 1 ? ` +${pax.length - 1}` : ''}</span>
@@ -351,6 +394,7 @@ function viewPass() {
       <button data-act="openShare">${ico('share')}${esc(L('qShare'))}</button>
       <button data-act="bigOpen">${ico('expand')}${esc(L('qBig'))}</button>
     </div>
+    ${t.fromLink ? '' : `<button class="linkbtn wide" data-act="editTrip">${ico('edit', 16)}${esc(L('editBtn'))}</button>`}
     ${others.length ? `<button class="mini" data-act="pickTrip" data-v="${esc(others[0].id)}"><span class="no">${esc(others[0].trainNo)}</span><span class="tx"><b>${esc(fmtDate(others[0].dateISO))}</b>${esc(L('routeTo', { from: others[0].fromName, to: others[0].toName }))}</span>${ico('chevron', 18)}</button>` : ''}`;
 }
 function timeline(t) {
@@ -366,7 +410,7 @@ function timeline(t) {
   if (t.arrivalDate) {
     const sleep = new Date(dep); sleep.setHours(22, 0, 0, 0);
     if (['SL', '3A'].includes(t.classCode) && sleep > dep && sleep < t.arrivalDate) ev.push({ k: 'sleep', at: sleep, b: L('tlSleep'), s: L('tlSleepS') });
-    ev.push({ k: 'wake', at: wakeAt(t), b: L('tlWake'), s: L('tlWakeS') });
+    ev.push({ k: 'wake', at: wakeAt(t), b: L('tlWake'), s: L(wakePlugin() && (state.gps || state.backup) ? 'tlWakeS' : 'tlWakeNone') });
     ev.push({ k: 'end', at: t.arrivalDate, b: L('tlEnd', { station: t.toName }), s: L('tlEndS') });
   }
   ev.sort((a, b) => a.at - b.at);
@@ -374,7 +418,7 @@ function timeline(t) {
   let ci = -1; ev.forEach((e, i) => { if (+e.at <= now) ci = i; });
   return ev.map((e, i) => ({ ...e, cls: [i < ci ? 'done' : '', i === ci ? 'now' : '', e.alert && i >= ci ? 'alert' : ''].join(' ').trim() }));
 }
-const noTrip = () => `<h1 class="ltitle">${esc(L('noTripT'))}</h1><p class="lsub">${esc(L('noTripS'))}</p><button class="btn primary" data-act="add">${esc(L('addYourTicket'))}</button>`;
+const noTrip = () => `<h1 class="ltitle">${esc(L('noTripT'))}</h1><p class="lsub">${esc(L('noTripS'))}</p><button class="btn primary" data-act="add">${ico('copy', 18)}${esc(L('pasteSmsBtn'))}</button><button class="btn ghost" data-act="typeTicket">${ico('edit', 18)}${esc(L('typeBtn'))}</button>`;
 // Whichever of time and date the trip still lacks, so a dead end always has a way out.
 const dateOrTimeBtn = (t, cls, style = '') => !t.time ? `<button class="${cls}" style="${style}" data-act="editTime">${esc(L('addTimeBtn'))}</button>`
   : !t.dateISO ? `<button class="${cls}" style="${style}" data-act="editDate">${esc(L('dateMissT'))}</button>` : '';
@@ -441,8 +485,8 @@ function viewSafety() {
   const asOf = TT ? new Intl.DateTimeFormat(LOCALES[state.lang], { day: 'numeric', month: 'short', year: 'numeric' }).format(ttDate(TT.asOf)) : '';
   return `<h1 class="ltitle">${esc(L('safetyT'))}</h1>
     <p class="lsub">${esc(near ? L('safetyS', { station: t.fromName, date: fmtDate(t.dateISO) }) : L('safetyGeneric'))}</p>
-    ${n ? `<div class="banner bad">${ico('alert', 20)}<span>${esc(L('warnNear', { no: n.no, name: n.name, station: t.fromName, time: fmt(n.dep), dep: fmt(t.time) }))}</span></div>` : ''}
-    <div class="langs" role="group" aria-label="${esc(L('langLabel'))}">${LANGS.map(([v, l]) => `<button data-act="setLang" data-v="${v}" aria-pressed="${state.lang === v}" lang="${v}">${l}</button>`).join('')}</div>
+    ${n ? `<div class="banner warn">${ico('alert', 20)}<span>${esc(L('warnNear', { no: n.no, name: n.name, station: t.fromName, time: fmt(n.dep), dep: fmt(t.time) }))}</span></div>` : ''}
+    ${langChips()}
     ${near ? `<div class="sect">${esc(L('goingYourWay'))}</div><div class="tlist">${near.way.map(x => row(x, false)).join('')}</div>
       ${near.other.length ? `<details class="also"><summary>${esc(L('alsoAt', { station: t.fromName, n: near.other.length }))}${ico('chevron', 16)}</summary><div class="tlist">${near.other.map(x => row(x, true)).join('')}</div></details>` : ''}
       <p class="fine">${esc(L('ttAsOf', { date: asOf }))}</p>`
@@ -513,7 +557,7 @@ function viewTrains() {
   const f = state.find, t = current();
   if (!TT) return `<h1 class="ltitle">${esc(L('findT'))}</h1><div class="card"><h3>${esc(L('ttLoadingT'))}</h3><p class="dim" style="margin:0">${esc(L('ttLoadingS'))}</p></div>`;
   // Start from the trip someone already has, so they can see the other trains on their route.
-  if (!f.touched && !f.from && !f.to && t && ttStation(TT, t.fromStn || '') && ttStation(TT, t.toStn || '')) Object.assign(f, { from: t.fromStn, to: t.toStn, fromText: stationLabel(t.fromStn), toText: stationLabel(t.toStn) });
+  if (!f.touched && !f.from && !f.to && t && ttStation(TT, t.fromStn || '') && ttStation(TT, t.toStn || '')) Object.assign(f, { from: t.fromStn, to: t.toStn, fromText: stationLabel(t.fromStn), toText: stationLabel(t.toStn), date: t.dateISO >= todayISO() ? t.dateISO : f.date });
   const r = f.results, err = msg => msg ? `<div class="ferr" role="alert">${ico('alert', 16)}<span>${esc(msg)}</span></div>` : '';
   const station = (k, id, hint) => `<input class="field" id="${id}" value="${esc(f[k + 'Text'])}" placeholder="${esc(L('stationPh'))}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="${hint}"><div class="sugg" id="sg-${k}"></div>`;
   // Today, trains that have gone are dimmed and the next ones say how soon they leave.
@@ -613,18 +657,19 @@ function readbackBody(a) {
   const t = a.trip, pay = a.mode === 'pay';
   const mm = checkExpectationMismatch({ trainNo: t.trainNo, trainName: t.name }, a.expected);
   const p = t.passengers[0] || {}, code = t.status?.code;
-  const seatLine = code === 'WL' ? L('seatWl', { n: t.status.number }) : code === 'RAC' ? (p.coach ? L('seatRac', { coach: p.coach, n: t.status.number }) : L('seatRacNoCoach', { n: t.status.number })) : p.coach ? t.passengers.map(x => `${x.coach}/${x.berthNo}${x.berthType ? ` ${berthWord(x.berthType)}` : ''}`).join(', ') : L('notRead');
+  const seatLine = code === 'WL' ? L('seatWl', { n: t.status.number }) : code === 'RAC' ? (p.coach ? L('seatRac', { coach: p.coach, n: t.status.number }) : L('seatRacNoCoach', { n: t.status.number })) : p.coach ? t.passengers.map(x => `${x.coach}/${x.berthNo ?? '—'}${x.berthType ? ` ${berthWord(x.berthType)}` : ''}`).join(', ') : L('notRead');
   return `${mm.mismatch ? `<div class="banner bad">${ico('alert', 20)}<span><b>${esc(L('mismatchT'))}</b> ${esc(L('mismatchS', { said: mm.expected, train: `${t.trainNo}${t.name ? ` ${t.name}` : ''}` }))}</span></div>` : ''}
     ${code === 'WL' ? `<div class="banner bad">${ico('alert', 20)}<span>${esc(L('wlBody'))}</span></div>` : ''}
     ${code === 'CAN' ? `<div class="banner bad">${ico('alert', 20)}<span>${esc(L('canTitle'))}</span></div>` : ''}
-    ${a.old ? `<div class="banner ok">${ico('check', 20)}<span>${esc(L('sameTicket'))}</span></div>` : ''}
+    ${a.old && !a.typed ? `<div class="banner ok">${ico('check', 20)}<span>${esc(L('sameTicket'))}</span></div>` : ''}
+    ${a.kept?.length ? `<div class="banner warn">${ico('alert', 20)}<span>${esc(L('keptOld', { what: a.kept.map(k => L(k)).join(', ') }))}</span></div>` : ''}
     <div class="group rb"><div class="eyebrow">${esc(L('yourTrainCap'))}</div><div class="no">${esc(t.trainNo)}</div><div class="nm">${esc(t.name || L('nameUnknown'))}</div>
       <dl><dt>${esc(L('rbDate'))}</dt><dd class="${t.dateISO ? '' : 'miss'}">${esc(t.dateISO ? fmtDate(t.dateISO) : L('notReadTime'))}</dd>
       <dt>${esc(L('rbLeaves'))}</dt><dd class="${t.time ? '' : 'miss'}">${esc(t.time ? fmt(t.time) : L('notReadTime'))}</dd>
       <dt>${esc(L('rbRoute'))}</dt><dd class="${t.fromStn && t.toStn ? '' : 'miss'}">${esc(L('routeTo', { from: t.fromName, to: t.toName }))}</dd>
       <dt>${esc(L('rbSeat'))}</dt><dd class="${p.coach || t.status ? '' : 'miss'}">${esc(seatLine)}</dd>
-      <dt>PNR</dt><dd class="${t.pnr ? '' : 'miss'}">${esc(spaced(t.pnr))}</dd></dl></div>
-    ${t.not ? `<div class="banner bad">${ico('alert', 20)}<span>${esc(L('warnNear', { no: t.not.no, name: t.not.name, station: t.fromName, time: fmt(t.not.dep), dep: fmt(t.time) }))}</span></div>` : ''}
+      ${t.pnr || !a.typed ? `<dt>PNR</dt><dd class="${t.pnr ? '' : 'miss'}">${esc(spaced(t.pnr))}</dd>` : ''}</dl></div>
+    ${t.not ? `<div class="banner warn">${ico('alert', 20)}<span>${esc(L('warnNear', { no: t.not.no, name: t.not.name, station: t.fromName, time: fmt(t.not.dep), dep: fmt(t.time) }))}</span></div>` : ''}
     ${timetableBanner(t)}
     <p class="ask">${esc(L('ask'))}</p>
     <button class="btn primary" data-act="readYes">${esc(L('yesSave'))}</button>
@@ -653,16 +698,20 @@ function sheetHTML() {
     if (a.step === 'read') return a.refused
       ? frame(L('notSavedT'), `<div class="banner bad">${ico('alert', 20)}<span>${esc(L('notSavedS'))}</span></div><button class="btn ghost" data-act="closeSheet">${esc(L('aClose'))}</button>`)
       : frame(L('rbT'), readbackBody(a));
-    return frame(L('addT'), `<div class="group"><label class="flabel" for="tkt">${esc(L('pasteLabel'))}</label>
-        <textarea class="field" id="tkt" rows="5" placeholder="PNR:…,TRN:…,DOJ:…">${esc(a.text)}</textarea>
-        ${a.error ? `<div class="ferr" role="alert">${ico('alert', 16)}<span>${esc(a.error)}</span></div>` : ''}
-        <button class="pastebtn" data-act="pasteClip">${esc(L('pasteBtn'))}</button></div>
-      <div class="group"><label class="flabel" for="exp">${esc(L('expLabel'))}</label>
-        <input class="field" id="exp" value="${esc(a.expected)}" placeholder="${esc(L('expPh'))}" autocomplete="off">
-        <p class="fhelp">${esc(L('expHelp'))}</p></div>
-      <button class="btn primary" data-act="readTicket">${esc(L('readBtn'))}</button>
-      <button class="btn ghost" data-act="findYourTrain">${ico('search', 18)}${esc(L('noSmsAdd'))}</button>`);
+    return frame(L('addT'), `<div class="group"><ol class="steps">${['copy1', 'copy2', 'copy3'].map(k => `<li>${esc(L(k))}</li>`).join('')}</ol>${canShareIn() ? `<p class="fhelp tip">${esc(L('shareTip'))}</p>` : ''}
+        <button class="btn primary" data-act="pasteClip">${ico('copy', 18)}${esc(L('pasteBtn'))}</button>
+        ${a.error ? `<div class="ferr" role="alert">${ico('alert', 16)}<span>${esc(a.error)}</span></div>` : ''}</div>
+      <div class="group"><label class="flabel" for="tkt">${esc(L('pasteLabel'))}</label>
+        <textarea class="field" id="tkt" rows="4" placeholder="PNR:1234567890,TRN:16630,DOJ:16-11-26,SL,CAN-KZK,DP:20:55,\nANU MENON,S2 3">${esc(a.text)}</textarea>
+        <details class="more" ${a.expected ? 'open' : ''}><summary>${esc(L('worriedT'))}${ico('chevron', 16)}</summary>
+          <label class="flabel" for="exp">${esc(L('expLabel'))}</label>
+          <input class="field" id="exp" value="${esc(a.expected)}" placeholder="${esc(L('expPh'))}" autocomplete="off">
+          <p class="fhelp">${esc(L('expHelp'))}</p></details>
+        <button class="btn ghost" data-act="readTicket">${esc(L('readBtn'))}</button></div>
+      <button class="btn ghost" data-act="typeTicket">${ico('edit', 18)}${esc(L('typeBtn'))}</button>
+      <button class="btn ghost" data-act="findGeneral">${ico('search', 18)}${esc(L('noSmsBtn'))}</button>`);
   }
+  if (s === 'type') return frame(L(state.form.id ? 'editT' : 'typeBtn'), typeBody());
   if (s === 'pay') {
     const a = state.pay;
     if (a.refused) return frame(L('dontPayT'), `<div class="banner bad">${ico('alert', 20)}<span>${esc(L('dontPayS'))}</span></div><button class="btn ghost" data-act="closeSheet">${esc(L('aClose'))}</button>`);
@@ -715,7 +764,7 @@ function sheetHTML() {
     // Taking a train needs a route it runs in order and a date, which only a search or the number check gives.
     const a = sc.stops.findIndex(x => x.code === state.sched.from), b = sc.stops.findIndex((x, i) => i > a && x.code === state.sched.to);
     const take = state.sched.date && a !== -1 && b !== -1 ? k.reserved
-      ? `<div class="banner bad">${ico('alert', 20)}<span>${esc(L('urReservedOnly'))}</span></div><button class="btn ghost" data-act="add">${esc(L('haveReserved'))}</button>`
+      ? `<div class="banner bad">${ico('alert', 20)}<span>${esc(L('urReservedOnly'))}</span></div><button class="btn ghost" data-act="typeThis">${esc(L('haveReserved'))}</button>`
       : `<button class="btn primary" data-act="takeTrain">${esc(L('takeTrain'))}</button><p class="fhelp" style="margin:0 2px">${esc(L('takeTrainS', { from: sc.stops[a].name, to: sc.stops[b].name, date: fmtDate(state.sched.date) }))}</p>` : '';
     const rows = sc.stops.map((x, i) => `<div class="t ${mine.includes(x.code) ? 'you' : ''}"><span class="h">${esc(fmt(x.dep || x.arr))}</span><span><span class="n">${esc(x.name)}</span><span class="d">${esc([x.code, L('dayN', { n: x.day }), !i ? L('startsHere') : i === last ? L('lastStop') : x.arr !== x.dep ? L('arrivesShort', { time: fmt(x.arr) }) : ''].filter(Boolean).join(' · '))}</span></span></div>`).join('');
     return frame(`${sc.no} ${sc.name}`, `${take}<p class="fhelp" style="margin:0 2px">${esc(runsText(sc.days))} · ${esc(L('stopsN', { n: sc.stops.length }))}</p><div class="tlist">${rows}</div>`);
@@ -824,7 +873,7 @@ function triggerHaptic(style = 'light') {
   } catch (e) {}
 }
 function hapticStyle(b) {
-  if (['readTicket', 'readYes', 'add', 'addPay', 'flip', 'bigOpen', 'payCheck', 'payYes', 'saveShared', 'takeTrain'].includes(b.dataset.act)) return 'medium';
+  if (['readTicket', 'readYes', 'typeTicket', 'formCheck', 'add', 'addPay', 'flip', 'bigOpen', 'payCheck', 'payYes', 'saveShared', 'takeTrain'].includes(b.dataset.act)) return 'medium';
   if (['readNo', 'payNo', 'removeTrip'].includes(b.dataset.act)) return 'warning';
   if (b.matches('.sw,.langs button,.mins button,.pfgrid button')) return 'selection';
   return 'light';
@@ -914,7 +963,8 @@ function chrome() {
 function fitTabs() {
   document.querySelectorAll('.tab span').forEach(s => {
     s.style.fontSize = '';
-    if (s.scrollWidth > s.clientWidth + 1) s.style.fontSize = `${Math.max(8.5, 11 * s.clientWidth / s.scrollWidth).toFixed(1)}px`;
+    // A little under the exact fit, because browsers round the widths and would still cut the last letters.
+    if (s.scrollWidth >= s.clientWidth) s.style.fontSize = `${Math.max(8.5, 11 * s.clientWidth / s.scrollWidth - .4).toFixed(1)}px`;
   });
 }
 function placeLens() {
@@ -1030,10 +1080,103 @@ function copyText(text, ok) {
 }
 function syncAddFields() { const a = $('#tkt'), b = $('#exp'); if (a) state.add.text = a.value; if (b) state.add.expected = b.value; }
 function syncPayFields() { for (const [id, k] of [['payNo', 'no'], ['payMeant', 'meant'], ['payStation', 'station'], ['payDate', 'date']]) { const el = $('#' + id); if (el) state.pay[k] = el.value; } }
+/* ---------- Type my ticket: the same trip without an SMS, and the way to correct one ---------- */
+const stopsOf = no => TT && TT.tr[no] ? ttSchedule(TT, no).stops : null;
+function openForm(t) {
+  const p = t?.passengers[0] || {};
+  state.form = {
+    id: t ? t.id : null, ur: !!t?.unreserved, many: (t?.passengers.length || 0) > 1, no: t?.trainNo || '', from: t?.fromStn || '', to: t?.toStn || '', fromText: t?.fromStn ? stationLabel(t.fromStn) : '', toText: t?.toStn ? stationLabel(t.toStn) : '',
+    date: t?.dateISO || '', time: t?.time || '', timeTT: false, st: ['RAC', 'WL'].includes(t?.status?.code) ? t.status.code : 'CNF', num: t?.status?.number ?? '', coach: p.coach || '', berth: p.berthNo || '', name: p.name ? titleName(p.name) : '', pnr: t?.pnr || '', err: {}
+  };
+  openSheet('type');
+}
+// The timetable's time for the boarding station, until someone types their own.
+function formTime() {
+  const f = state.form, stop = stopsOf(f.no)?.find(x => x.code === f.from);
+  if (stop?.dep && (!f.time || f.timeTT)) Object.assign(f, { time: stop.dep, timeTT: true });
+  const el = $('#tyTime'), help = $('#tyTimeHelp');
+  if (el) el.value = f.time;
+  if (help) help.textContent = f.timeTT ? L('tyTimeTT') : '';
+}
+const formErr = k => state.form.err[k] ? `<div class="ferr" role="alert">${ico('alert', 16)}<span>${esc(state.form.err[k])}</span></div>` : '';
+function routeFields() {
+  const f = state.form, stops = stopsOf(f.no);
+  if (stops) {
+    const pick = (k, id, label, list) => `<label class="flabel" for="${id}">${esc(L(label))}</label><select class="field" id="${id}"><option value="">${esc(L('tyStop'))}</option>${list.map(x => `<option value="${esc(x.code)}" ${f[k] === x.code ? 'selected' : ''}>${esc(x.name)} (${esc(x.code)})</option>`).join('')}</select>`;
+    const at = stops.findIndex(x => x.code === f.from);
+    return `<div class="tyfound">${ico('check', 18)}<span><b>${esc(TT.tr[f.no][0])}</b>${esc(L('routeTo', { from: stops[0].name, to: stops.at(-1).name }))}</span></div>
+      ${pick('from', 'tyFrom', 'fromLabel', stops.slice(0, -1))}${pick('to', 'tyTo', 'toLabel', stops.slice(at + 1))}${formErr('route')}`;
+  }
+  const text = (k, id, label) => `<label class="flabel" for="${id}">${esc(L(label))}</label><input class="field" id="${id}" value="${esc(f[k + 'Text'])}" placeholder="${esc(L('stationPh'))}" autocomplete="off" autocapitalize="words" spellcheck="false"><div class="sugg" id="sg-${id}"></div>`;
+  return `${/^\d{5}$/.test(f.no) ? `<div class="banner warn">${ico('alert', 20)}<span>${esc(L(TT ? 'tyNoUnknown' : 'ttLoadingS'))}</span></div>` : ''}
+    ${text('from', 'tyFrom', 'fromLabel')}${text('to', 'tyTo', 'toLabel')}${formErr('route')}`;
+}
+function seatFields() {
+  const f = state.form, coach = `<div><label class="flabel" for="tyCoach">${esc(L('coach'))}</label><input class="field" id="tyCoach" value="${esc(f.coach)}" placeholder="S2" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>`;
+  if (f.st === 'CNF') return `<div class="pair">${coach}<div><label class="flabel" for="tyBerth">${esc(L('berth'))}</label><input class="field" id="tyBerth" value="${esc(f.berth)}" placeholder="35" inputmode="numeric" maxlength="3" autocomplete="off"></div></div>${formErr('seat')}`;
+  const code = f.st, num = `<div><label class="flabel" for="tyNum">${esc(L('tyNum', { code }))}</label><input class="field" id="tyNum" value="${esc(f.num)}" placeholder="12" inputmode="numeric" maxlength="4" autocomplete="off"></div>`;
+  return `<div class="pair">${code === 'RAC' ? num + coach : num}</div>${formErr('seat')}${code === 'WL' ? `<p class="fhelp">${esc(L('wlBody'))}</p>` : ''}`;
+}
+function typeBody() {
+  const f = state.form, seg = (act, cur, list, label) => `<div class="langs seg" role="group" aria-label="${esc(label)}">${list.map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${esc(l)}</button>`).join('')}</div>`;
+  return `${f.id ? '' : seg('formKind', 'res', [['res', L('tyReserved')], ['gen', L('tyGeneral')]], L('typeBtn'))}
+    <div class="group"><label class="flabel" for="tyNo">${esc(L('tyNo'))}</label><input class="field big-no" id="tyNo" value="${esc(f.no)}" inputmode="numeric" maxlength="5" placeholder="16630" autocomplete="off"><p class="fhelp">${esc(L('tyNoHelp'))}</p>${formErr('no')}
+      <div id="tyRoute">${routeFields()}</div></div>
+    <div class="group"><label class="flabel" for="tyDate">${esc(L('payDate'))}</label><input class="field" id="tyDate" type="date" value="${esc(f.date)}">${formErr('date')}
+      <label class="flabel" for="tyTime">${esc(L('tyTime'))}</label><input class="field" id="tyTime" type="time" value="${esc(f.time)}"><p class="fhelp" id="tyTimeHelp">${esc(f.timeTT ? L('tyTimeTT') : '')}</p></div>
+    ${f.ur ? '' : `<div class="group"><div class="flabel">${esc(L('tyStatus'))}</div>${seg('formStatus', f.st, [['CNF', L('tyCnf')], ['RAC', 'RAC'], ['WL', L('tyWl')]], L('tyStatus'))}
+      ${seatFields()}${f.many ? `<p class="fhelp">${esc(L('tyFirst'))}</p>` : ''}</div>
+    <div class="group"><details class="more" ${f.err.pnr || f.name || f.pnr ? 'open' : ''}><summary>${esc(L('tyMore'))}${ico('chevron', 16)}</summary>
+      <label class="flabel" for="tyName">${esc(L('tyName'))}</label><input class="field" id="tyName" value="${esc(f.name)}" maxlength="40" autocomplete="off" autocapitalize="words">
+      <label class="flabel" for="tyPnr">PNR</label><input class="field" id="tyPnr" value="${esc(f.pnr)}" inputmode="numeric" maxlength="12" autocomplete="off">${formErr('pnr')}</details></div>`}
+    <button class="btn primary" data-act="formCheck">${esc(L('tyCheck'))}</button>`;
+}
+/* Checks the form. Returns the record's fields, or null with a message beside each thing to fix. */
+function readForm() {
+  const f = state.form, err = f.err = {}, stops = stopsOf(f.no);
+  const from = stops ? f.from : f.from || resolveStation(f.fromText), to = stops ? f.to : f.to || resolveStation(f.toText);
+  const coach = f.coach.toUpperCase().replace(/[\s-]/g, ''), berth = String(f.berth).trim(), num = parseInt(f.num, 10), pnr = f.pnr.replace(/\D/g, '');
+  if (!/^\d{5}$/.test(f.no)) err.no = L('payErrNo');
+  if (!from || !to || from === to) err.route = L('tyErrStations');
+  else if (stops && stops.findIndex(x => x.code === to) <= stops.findIndex(x => x.code === from)) err.route = L('tyErrOrder', { from: ttStation(TT, from).name, to: ttStation(TT, to).name });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) err.date = L('findDate');
+  if (!f.ur) {
+    if (coach && !/^[A-Z]{1,3}\d{0,2}$/.test(coach) || f.st === 'CNF' && !coach) err.seat = L('tyErrCoach');
+    else if (f.st === 'CNF' && !(berth === '' && /^H|^[A-Z]+$/.test(coach)) && !(+berth >= 1 && +berth <= 150)) err.seat = L('tyErrBerth');
+    else if (f.st !== 'CNF' && !(num >= 1)) err.seat = L('tyErrNum', { code: f.st });
+    if (pnr && pnr.length !== 10) err.pnr = L('tyErrPnr');
+  }
+  if (Object.keys(err).length) return null;
+  const trip = { trainNo: f.no, fromStn: from, toStn: to, dateISO: f.date, time: f.time || null };
+  if (f.ur) return trip;
+  const cnf = f.st === 'CNF';
+  return { ...trip, pnr: pnr || null, name: f.name.trim().toUpperCase().slice(0, 40) || null, coach: f.st === 'WL' ? null : coach || null, berthNo: cnf && berth ? String(+berth) : null, status: { code: f.st, number: cnf ? null : num } };
+}
+
+/* A ticket shared from another app is read straight away, and still asks "Is this your train?" before it's saved. */
+function openShared(text) {
+  closeNow(); openAdd();
+  if (text.trim()) { state.add.text = text.trim(); renderSheet(); ACT.readTicket(); }
+  else { state.add.error = L('sharedNoText'); renderSheet(); }
+}
+async function takeShared() {
+  const plugin = isNative() ? window.Capacitor.Plugins?.SharedText : null;
+  if (plugin) { const r = await plugin.take().catch(() => null); if (typeof r?.text === 'string') openShared(r.text); return; }
+  if (!/[?&]shared=1/.test(location.search)) return;
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  try {
+    const cache = await caches.open('trainguard-share'), hit = await cache.match('./shared-text'), text = hit ? await hit.text() : '';
+    await caches.delete('trainguard-share');
+    openShared(text);
+  } catch (e) { openShared(''); }
+}
+// Sharing straight to TrainGuard works in the Android app, and on the website once it's installed on Android.
+const canShareIn = () => isNative() ? !!window.Capacitor.Plugins?.SharedText : /Android/.test(navigator.userAgent) && matchMedia('(display-mode:standalone)').matches;
 function openAdd() { state.add = { text: '', expected: '', error: '', step: 'paste', refused: false, trip: null, rec: null }; openSheet('add'); }
 
 /* ---------- Actions ---------- */
 let undoRemoved = null;
+const sameBooking = (pnr, no) => recs.find(r => { const x = tripOf(r); return x && x.pnr === pnr && x.trainNo === no; }) || null;
 const ACT = {
   setLang(b) { state.lang = b.dataset.v; store.set(KEY.lang, state.lang); chrome(); renderViews(); renderSheet(); renderOverlay(); },
   setTheme(b) { state.theme = b.dataset.v; store.set(KEY.theme, state.theme); applyTheme(); renderSheet(); },
@@ -1052,13 +1195,39 @@ const ACT = {
   tabJourney() { setTab('journey'); },
   wakeJump() { setTab('journey'); const a = $('#alerts'); if (a) $('#view-journey').scrollTo({ top: a.offsetTop - 70, behavior: REDUCED() ? 'auto' : 'smooth' }); },
   add() { closeNow(); openAdd(); },
+  typeTicket() { closeNow(); openForm(null); },
+  typeThis() {
+    const x = state.sched;
+    closeNow(); openForm(null);
+    Object.assign(state.form, { no: x.no, from: x.from, to: x.to, fromText: stationLabel(x.from), toText: stationLabel(x.to), date: x.date || '' });
+    formTime(); renderSheet();
+  },
+  editTrip() { const t = current(); if (t) { closeNow(); openForm(t); } },
+  findGeneral() { closeNow(); state.find.general = true; store.set(KEY.general, true); renderView('trains'); setTab('trains'); },
+  formKind(b) { if (b.dataset.v === 'gen') ACT.findGeneral(); },
+  formStatus(b) { state.form.st = b.dataset.v; state.form.err.seat = ''; renderSheet(); },
+  formCheck() {
+    const f = state.form, data = readForm();
+    if (!data) { triggerHaptic('error'); renderSheet(); $('#sheet .ferr')?.scrollIntoView({ block: 'center' }); return; }
+    const old = f.id ? recs.find(r => r.id === f.id) || null : data.pnr ? sameBooking(data.pnr, data.trainNo) : null;
+    // Correcting an SMS keeps the SMS itself. A new booking on the same PNR replaces what was there.
+    const rec = f.ur ? { ur: data } : f.id && old ? { ...old, edit: data } : { edit: data };
+    delete rec.time; delete rec.dateISO; delete rec.sample;
+    rec.id = old ? old.id : uid();
+    const t = tripOf(rec);
+    if (!t) return;
+    state.add = { text: '', expected: '', error: '', step: 'read', refused: false, typed: true, trip: t, rec, old };
+    state.sheet = 'add'; renderSheet();
+    if (t.status?.code === 'WL') { playMismatchAlertSound(); triggerHaptic('warning'); }
+    const b = $('#sheet .sbody'); if (b) b.scrollTop = 0;
+  },
   addPay() { state.pay = { no: '', meant: '', station: '', date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), result: null, error: '', refused: false }; openSheet('pay'); },
   trySample() { const rec = { id: uid(), raw: sampleSms(), sample: true }; recs.push(rec); saveRecords(); state.tripId = rec.id; state.tab = 'pass'; chrome(); renderViews(true); playRailwayChime(); },
   async pasteClip() {
     syncAddFields();
     try {
       const text = await navigator.clipboard.readText();
-      if (text && text.trim()) { state.add.text = text; state.add.error = ''; renderSheet(); }
+      if (text && text.trim()) { state.add.text = text; state.add.error = ''; renderSheet(); ACT.readTicket(); }
       else toast(L('clipEmpty'));
     } catch (e) { toast(L('clipBlocked')); const a = $('#tkt'); if (a) a.focus(); }
   },
@@ -1067,25 +1236,34 @@ const ACT = {
     const a = state.add;
     if (!a.text.trim()) { a.error = L('errEmpty'); renderSheet(); return; }
     if (ticketCount(a.text) > 1) { a.error = L('errMany'); playMismatchAlertSound(); triggerHaptic('error'); renderSheet(); return; }
-    const rec = { id: uid(), raw: a.text.trim() }, t = tripOf(rec);
+    const rec = { id: uid(), raw: a.text.trim() };
+    let t = tripOf(rec);
     if (!t) { a.error = L('errNotTicket'); playMismatchAlertSound(); triggerHaptic('error'); renderSheet(); return; }
     // A later SMS for the same booking (chart prepared, waitlist cleared) replaces the old trip instead of sitting beside it.
-    a.old = t.pnr ? recs.find(r => { const x = tripOf(r); return x && x.pnr === t.pnr && x.trainNo === t.trainNo; }) || null : null;
+    a.old = t.pnr ? sameBooking(t.pnr, t.trainNo) : null;
+    a.kept = []; a.typed = false;
+    if (a.old) {
+      // What this message leaves out stays as it was, and the screen says which parts those are.
+      const was = tripOf(a.old), gone = { rbLeaves: !t.time && was.time, rbDate: !t.dateISO && was.dateISO, rbRoute: !(t.fromStn && t.toStn) && (was.fromStn || was.toStn), rbSeat: !t.status && was.status };
+      a.kept = Object.keys(gone).filter(k => gone[k]);
+      rec.kept = Object.fromEntries([...FACTS, 'status', 'passengers', 'coach', 'berthNo', 'berthType', 'classCode', 'className', 'trainName'].map(k => [k, was[k]]));
+      refreshTrip(rec); t = tripOf(rec);
+    }
     a.rec = rec; a.trip = t; a.step = 'read'; a.error = ''; a.refused = false; renderSheet();
     if (checkExpectationMismatch({ trainNo: t.trainNo, trainName: t.name }, a.expected).mismatch || t.status?.code === 'WL' || t.status?.code === 'CAN') { playMismatchAlertSound(); triggerHaptic('warning'); }
     const b = $('#sheet .sbody'); if (b) b.scrollTop = 0;
   },
   readYes() {
     const { rec, old } = state.add, i = old ? recs.indexOf(old) : -1;
-    // Keep what the person set by hand. The new SMS still wins wherever it has its own time or date.
-    if (i !== -1) { Object.assign(rec, { id: old.id, platform: old.platform, time: old.time, dateISO: old.dateISO }); refreshTrip(rec); recs[i] = rec; }
+    // A platform someone set stays, as long as it's still the same train on the same day.
+    if (i !== -1) { const was = tripOf(old), now = tripOf(rec); rec.id = old.id; rec.platform = was.trainNo === now.trainNo && was.dateISO === now.dateISO ? old.platform : null; refreshTrip(rec); recs[i] = rec; }
     else recs.push(rec);
     saveRecords();
     state.tripId = rec.id; state.tab = 'pass'; state.flipped = false;
     chrome(); renderViews(true); closeSheet(); playRailwayChime(); triggerHaptic('success'); toast(L(i !== -1 ? 'updatedToast' : 'savedToast'));
   },
   readNo() { state.add.refused = true; renderSheet(); },
-  readBack() { state.add.step = 'paste'; renderSheet(); },
+  readBack() { if (state.add.typed) { state.sheet = 'type'; renderSheet(); } else { state.add.step = 'paste'; renderSheet(); } },
   saveShared() { const rec = { id: uid(), shared: sharedRec.shared }; recs.push(rec); saveRecords(); sharedRec = null; state.tripId = rec.id; try { history.replaceState(null, '', location.pathname); } catch (e) {} chrome(); renderViews(true); playRailwayChime(); toast(L('savedToast')); },
   payCheck() {
     syncPayFields();
@@ -1149,6 +1327,12 @@ const ACT = {
       .catch(() => toast(L('alarmDenied')));
   },
   pickStation(b) {
+    if (b.dataset.k.startsWith('ty')) {
+      const s = b.dataset.k === 'tyFrom' ? 'from' : 'to', el = $('#' + b.dataset.k);
+      Object.assign(state.form, { [s]: b.dataset.v, [s + 'Text']: stationLabel(b.dataset.v) });
+      el.value = stationLabel(b.dataset.v); $('#sg-' + b.dataset.k).innerHTML = '';
+      return;
+    }
     const k = b.dataset.k, f = state.find, input = $(k === 'from' ? '#qFrom' : '#qTo');
     Object.assign(f, { [k]: b.dataset.v, [k + 'Text']: stationLabel(b.dataset.v), touched: true, error: '' });
     if (input) input.value = f[k + 'Text'];
@@ -1178,7 +1362,6 @@ const ACT = {
     if (!f.noError && TT) { state.sched = { no, from: f.from, to: f.to, date: f.date }; openSheet('schedule'); }
   },
   showSchedule(b) { state.sched = { no: b.dataset.v, from: b.dataset.from || null, to: b.dataset.to || null, date: b.dataset.date || null }; openSheet('schedule'); },
-  findYourTrain() { closeNow(); setTab('trains'); },
   toggleGeneral(b) {
     const f = state.find;
     f.general = !f.general; store.set(KEY.general, f.general);
@@ -1225,7 +1408,27 @@ document.addEventListener('input', e => {
   if (el.id === 'qFrom' || el.id === 'qTo') { const k = el.id === 'qFrom' ? 'from' : 'to'; Object.assign(f, { [k + 'Text']: el.value, [k]: null, touched: true }); suggest(k, el.value); }
   else if (el.id === 'qDate') f.date = el.value;
   else if (el.id === 'qNo') f.no = el.value;
+  else if (el.id.startsWith('ty')) typeInput(el);
 });
+document.addEventListener('change', e => { if (e.target.id === 'tyFrom' || e.target.id === 'tyTo') typeInput(e.target); });
+function typeInput(el) {
+  const f = state.form, k = { tyNo: 'no', tyDate: 'date', tyTime: 'time', tyCoach: 'coach', tyBerth: 'berth', tyNum: 'num', tyName: 'name', tyPnr: 'pnr' }[el.id];
+  if (el.id === 'tyNo') {
+    const had = !!stopsOf(f.no), was = f.no;
+    f.no = el.value = el.value.replace(/\D/g, '');
+    if (f.no === was) return;
+    const stops = stopsOf(f.no);
+    if (stops) for (const s of ['from', 'to']) if (!stops.some(x => x.code === f[s])) f[s] = resolveStation(f[s + 'Text']) || '';
+    // Only the fields under the number change, so the keyboard stays where it is.
+    if (stops || had || f.no.length === 5 || was.length === 5) { $('#tyRoute').innerHTML = routeFields(); formTime(); }
+  } else if (el.id === 'tyFrom' || el.id === 'tyTo') {
+    const s = el.id === 'tyFrom' ? 'from' : 'to';
+    if (el.tagName !== 'SELECT') { Object.assign(f, { [s + 'Text']: el.value, [s]: '' }); suggest(el.id, el.value); return; }
+    if (f[s] === el.value) return;
+    f[s] = el.value; f[s + 'Text'] = stationLabel(el.value);
+    if (s === 'from') { const stops = stopsOf(f.no), i = stops.findIndex(x => x.code === f.from); if (stops.findIndex(x => x.code === f.to) <= i) f.to = ''; $('#tyRoute').innerHTML = routeFields(); formTime(); }
+  } else if (k) { f[k] = el.value; if (k === 'time') { f.timeTT = false; $('#tyTimeHelp').textContent = ''; } }
+}
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const id = e.target.id;
@@ -1320,6 +1523,8 @@ fetch('./data/timetable.json').then(r => r.ok ? r.json() : null).then(data => {
 if ('serviceWorker' in navigator && !isNative() && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});
 if (sharedRec) state.tripId = sharedRec.id;
 render(true);
+takeShared();
+window.Capacitor?.Plugins?.SharedText?.addListener?.('shared', takeShared);
 // The native plugin ignores selectionChanged until this has run once.
 window.Capacitor?.Plugins?.Haptics?.selectionStart().catch(() => {});
 window.Capacitor?.Plugins?.Signing?.expiry().then(r => { if (r?.date) { signExpiry = r.date; renderViews(); } }).catch(() => {});

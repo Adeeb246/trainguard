@@ -15,9 +15,20 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Cache first, because station networks stall rather than fail. Nothing is stored at runtime, so shared links with a PNR never land in the cache.
+// A ticket shared to the installed app arrives as a form post, so its PNR is never in a web address. This worker answers
+// it on the phone: the text waits in a cache of its own until the page takes it, moments later, and deletes it.
+async function takeShare(request) {
+  const form = await request.formData().catch(() => null);
+  const text = form ? ['title', 'text', 'url'].map(k => form.get(k)).filter(v => typeof v === 'string' && v.trim()).join('\n') : '';
+  const cache = await caches.open('trainguard-share');
+  await cache.put('./shared-text', new Response(text));
+  return Response.redirect('./?shared=1', 303);
+}
+
+// Cache first, because station networks stall rather than fail. Pages aren't stored at runtime, so shared links with a PNR never land in the cache.
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
+  if (event.request.method === 'POST' && url.origin === location.origin && url.pathname.endsWith('/share')) { event.respondWith(takeShare(event.request)); return; }
   if (event.request.method !== 'GET' || url.origin !== location.origin) return;
   event.respondWith(
     caches.match(event.request, { ignoreSearch: true }).then(hit => {

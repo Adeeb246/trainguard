@@ -1,0 +1,77 @@
+name: Build Play Store file
+
+# Makes the signed app bundle (.aab) that Play Console asks for. Start it by hand: Actions, this workflow, Run workflow.
+# The signing key stays in GitHub's encrypted secrets. store/RELEASE.md says how to make one.
+# On android/ branches it only proves that the release version still builds, and signs nothing.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'android/**' ]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      SIGN: ${{ github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build web bundle and sync Capacitor
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npx cap sync android
+
+      - name: Unpack the signing key
+        if: env.SIGN == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE" || { echo "::error::Add the four ANDROID_ secrets first. store/RELEASE.md has the steps."; exit 1; }
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      - name: Build the app bundle
+        working-directory: android
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ env.SIGN == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ env.SIGN == 'true' && secrets.ANDROID_KEY_ALIAS || '' }}
+          ANDROID_KEY_PASSWORD: ${{ env.SIGN == 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          chmod +x gradlew
+          sh ../scripts/ci_retry.sh ./gradlew --version --no-daemon
+          ./gradlew bundleRelease --no-daemon > build.log 2>&1 || {
+            grep -E -A4 "error:|What went wrong|Exception in thread" build.log | head -n 30 | sed 's/^/::error::/'
+            tail -n 20 build.log
+            exit 1
+          }
+          echo "::notice::Built $(ls -l app/build/outputs/bundle/release/app-release.aab | awk '{print $5}') bytes, version code $ANDROID_VERSION_CODE"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Upload the bundle
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrainGuard-Play-Store
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error

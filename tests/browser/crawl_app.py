@@ -21,6 +21,7 @@ SCENES = {
     'Trips sheet': ([SMS, RET], {'sheet': 'trips'}), 'Settings sheet': ([SMS], {'sheet': 'settings'}), 'Share sheet': ([SMS], {'sheet': 'share'}), 'Platform sheet': ([SMS], {'sheet': 'platform'}),
     'Calendar sheet': ([SMS], {'sheet': 'calendar'}), 'Calendar no time': ([NOTIME], {'sheet': 'calendar'}), 'Time sheet': ([NOTIME], {'sheet': 'time'}), 'Install sheet': ([SMS], {'sheet': 'install'}),
     'Add sheet': ([SMS], {'sheet': 'add', 'add': {'text': '', 'expected': '', 'error': '', 'step': 'paste', 'refused': False}}),
+    'Type my ticket': ([SMS], {'sheet': 'type', 'form': {'id': None, 'ur': False, 'many': False, 'no': '16630', 'from': 'CAN', 'to': 'KZK', 'fromText': '', 'toText': '', 'date': '2026-11-16', 'time': '20:55', 'timeTT': True, 'st': 'CNF', 'num': '', 'coach': 'S2', 'berth': '35', 'name': '', 'pnr': '', 'err': {}}}),
     'Pay sheet': ([SMS], {'sheet': 'pay', 'pay': {'no': '16630', 'meant': '', 'station': '', 'date': '2026-11-16', 'result': None, 'error': '', 'refused': False}}),
     'Show Big': ([SMS], {'big': True}),
 }

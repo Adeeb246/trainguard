@@ -23,8 +23,8 @@ A passenger on a crowded platform must read the right train number at a glance. 
 | Canvas | `#111111` | `#F2F2F7` |
 | Pass | `#1A1A1A` | `#FFFFFF` |
 | Your train, confirmed | `#4ADE80` | `#1A8A42` |
-| Not your train, waitlist, cancelled | `#FF6B6B` | `#D42620` |
-| Unknown or needs checking | `#FBBF24` | `#B45309` |
+| You can't travel: waitlist, cancelled, wrong train | `#FF6B6B` | `#D42620` |
+| Unknown, needs checking, or another train to watch for | `#FBBF24` | `#B45309` |
 
 Colour always carries meaning and never stands alone: every state also has words. Amber means "we don't know, so check". Green never appears on something unconfirmed.
 
@@ -45,7 +45,7 @@ System fonts only: SF on iPhone, Roboto on Android, Segoe UI on Windows. Malayal
 
 These matter more than anything visual, because a wrong fact here can cost someone a train.
 
-- Never show a value the ticket or timetable didn't provide. Unread fields say "Couldn't read, tap to add".
+- Never show a value the ticket or timetable didn't provide. Unread fields say "Not on your ticket" or "Tap to add", and a ticket whose status can't be read gets no leave-by time.
 - No label may claim something the app can't know: no "Verified", "Live", or official-looking railway branding.
 - The ticket's printed time always wins over the timetable. If they differ, say so.
 - Show the timetable's date wherever its data appears.

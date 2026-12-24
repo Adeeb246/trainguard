@@ -12,13 +12,13 @@ Draft text and form answers to paste into Play Console. Check each against the a
 
 **Full description:**
 
-> TrainGuard turns your IRCTC ticket SMS into a clear pass and helps you board the right train, find your coach and wake up before your stop. It works offline, and your tickets never leave your phone.
+> TrainGuard turns your train ticket into a clear pass and helps you board the right train, find your coach and wake up before your stop. It works offline, and your tickets never leave your phone.
 >
 > IS THIS YOUR TRAIN?
-> Paste your IRCTC SMS or email. TrainGuard reads it back and asks you to confirm. If the ticket is for a different train than the one you meant, it tells you straight away. It never guesses: a waitlisted ticket shows no seat, and it asks about anything it can't read.
+> Share your IRCTC message to TrainGuard, paste it, or type your ticket yourself. TrainGuard reads it back and asks you to confirm. If the ticket is for a different train than the one you meant, it tells you straight away. It never guesses: a waitlisted ticket shows no seat, and it asks about anything it can't read.
 >
-> NOT YOUR TRAIN
-> See every train at your station within two hours of yours, with the ones going your way first, so a look-alike train can't catch you out.
+> OTHER TRAINS NEAR YOURS
+> See every train at your station within two hours of yours, with the ones going your way first, so you don't board a similar train by mistake.
 >
 > FIND TRAINS
 > Every train between two stations on any date, and any train's full schedule, from the timetable on your phone. No internet needed.
@@ -47,13 +47,13 @@ Draft text and form answers to paste into Play Console. Check each against the a
 
 **Privacy policy URL:** https://trainguard-cyan.vercel.app/privacy.html
 
-**Graphics still to make:** icon 512 × 512 (from `icons/icon-512.png`), feature graphic 1024 × 500, and 2 to 8 phone screenshots.
+**Graphics:** the icon is `icons/icon-512.png`. The `graphics` folder has the feature graphic (1024 × 500) and six phone screenshots (1080 × 1920). They show a made-up ticket.
 
 ## App content forms
 
 - **App access:** everything works without signing in.
 - **Ads:** none.
-- **Data safety:** no data is collected or shared. Tickets and location are processed only on the phone, which Play doesn't count as collection.
+- **Data safety:** no data is collected or shared. Tickets and location are processed only on the phone, which Play doesn't count as collection. Android's backup is switched off, so tickets don't go to Google Drive either.
 - **Government apps:** not a government app. The "Not an official app" paragraph above names the sources, as Play's policy for apps that show government information asks.
 - **Target audience:** adults. The app isn't designed for children.
 - **Content rating:** fill in the questionnaire honestly. Nothing in the app needs a rating above Everyone.
@@ -68,4 +68,4 @@ Draft text and form answers to paste into Play Console. Check each against the a
 ## Before production access
 
 - New personal developer accounts must run a closed test with at least 12 testers, opted in for 14 days in a row, before applying for production.
-- The timetable comes from a volunteer's GitHub project (Neo2308/indianrailways-gtfs) that states no licence. Get the author's permission, or switch to another source, before publishing.
+- The timetable comes from a volunteer's GitHub project (Neo2308/indianrailways-gtfs) that states no licence. Get the author's permission, or switch to another source, before publishing. [timetable-permission.md](./timetable-permission.md) has a message to send.

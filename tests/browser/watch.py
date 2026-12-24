@@ -100,7 +100,7 @@ try:
             shot('pass')
         check('Shows the train number first on the pass', confirms, 900)
 
-        check('Warns: not 16603 Maveli, which leaves 55 min earlier', lambda: must('Not 16603' in text('.view.on'), 'no warning'), 1100)
+        check('Warns: 16603 Maveli goes the same way 55 min earlier', lambda: must('16603 Maveli' in text('.view.on'), 'no warning'), 1100)
 
         def flips():
             tap('.face.front [data-act="flip"]', 1000)
@@ -118,9 +118,9 @@ try:
         def safety():
             tap('#tab-safety', 700)
             t = text('.view.on')
-            must('16603' in t and 'Not your train' in t, 'no list')
+            must('16603' in t and 'Other trains near yours' in t, 'no list')
             shot('safety')
-        check('Safety tab lists every train you could mistake', safety, 900)
+        check('Other trains tab lists every train you could mistake', safety, 900)
 
         def find_trains():
             tap('#tab-trains', 700)
@@ -220,7 +220,7 @@ try:
             page.wait_for_timeout(2200)
             t = text('.view.on')
             must('16630' in t, 'lost the pass offline')
-            must('Not 16603' in t, 'lost the timetable offline')
+            must('16603 Maveli' in t, 'lost the timetable offline')
             ctx.set_offline(False)
         check('Still works with no internet, timetable included', offline, 2400)
 

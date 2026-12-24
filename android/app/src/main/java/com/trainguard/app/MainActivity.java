@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PhoneCalendarPlugin.class);
         registerPlugin(WakeUpPlugin.class);
+        registerPlugin(SharedTextPlugin.class);
         super.onCreate(savedInstanceState);
         // Back closes an open sheet first. Only with nothing open does it leave the app.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
