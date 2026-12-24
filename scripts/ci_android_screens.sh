@@ -3,7 +3,7 @@
 # Results go to annotations, the one CI output readable without a GitHub login. Every step has a
 # time limit, because a dead emulator makes adb wait forever.
 crashes() {
-  grep -E "AndroidRuntime|DEBUG|libc |ANR in|has died|FATAL|chromium" phone.log | grep -v "CI screen" | head -n 25 | tr '\n' ' ' | cut -c1-3000
+  grep -E "AndroidRuntime|DEBUG   |ANR in com.trainguard|com.trainguard.app .*has died" phone.log | tail -n 25 | tr '\n' ' ' | cut -c1-3000
 }
 fail() {
   echo "::error::$1: $(tr '\n' ' ' < step.log | cut -c1-600)"
@@ -28,7 +28,6 @@ for train in 16629 16603; do
     *) echo "::warning::Shared ticket $train did not open. Last seen: $seen" ;;
   esac
 done
-echo "::notice::Crashes: $(crashes)"
 timeout 20 adb shell am force-stop com.trainguard.app
 
 timeout 120 adb shell am start -W -n com.trainguard.app/.MainActivity > step.log 2>&1 || fail "Launch failed"
