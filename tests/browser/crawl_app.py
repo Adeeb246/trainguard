@@ -26,7 +26,7 @@ SCENES = {
     'Show Big': ([SMS], {'big': True}),
 }
 PRINT = """() => { const s = window.__tg.state, v = document.querySelector('.view.on');
-  return JSON.stringify({ ...s, add: !!s.add.trip + String(s.add.error) + s.add.step, pay: String(s.pay.error) + !!s.pay.result }) + '|' + (localStorage.getItem('trainguard_trips_v2') || '') + '|' + (document.querySelector('#sheet .shead h2')?.textContent || '') + '|' + (document.querySelector('#sheet .sbody')?.textContent.length || 0) + '|' + (document.querySelector('#toastHost')?.textContent || '') + '|' + !!document.querySelector('.big') + '|' + (v ? Math.round(v.scrollTop) : 0) + '|' + (document.querySelector('.is-flipped') ? 1 : 0) + '|' + [...document.querySelectorAll('[aria-checked]')].map(e => e.getAttribute('aria-checked')).join() + '|' + (document.querySelector('details.also')?.open) + '|' + (document.querySelector('#app').dataset.theme); }"""
+  return JSON.stringify({ ...s, add: !!s.add.trip + String(s.add.error) + s.add.step, pay: String(s.pay.error) + !!s.pay.result }) + '|' + (localStorage.getItem('trainguard_trips_v2') || '') + '|' + (document.querySelector('#sheet .shead h2')?.textContent || '') + '|' + (document.querySelector('#sheet .sbody')?.textContent.length || 0) + '|' + (document.querySelector('#toastHost')?.textContent || '') + '|' + !!document.querySelector('.big') + '|' + (v ? Math.round(v.scrollTop) : 0) + '|' + (document.querySelector('.is-flipped') ? 1 : 0) + '|' + [...document.querySelectorAll('[aria-checked]')].map(e => e.getAttribute('aria-checked')).join() + '|' + [...document.querySelectorAll('details')].map(e => e.open).join() + '|' + (document.querySelector('#app').dataset.theme); }"""
 LIST = """() => { const out = [];
   document.querySelectorAll('#app button, #app a, #app summary').forEach((e, i) => {
     const c = getComputedStyle(e), r = e.getBoundingClientRect();
@@ -56,6 +56,8 @@ with sync_playwright() as p:
         pg.evaluate("(t)=>{localStorage.clear();localStorage.setItem('trainguard_sound_enabled','false');localStorage.setItem('trainguard_haptic_enabled','false');localStorage.setItem('trainguard_trips_v2',JSON.stringify(t.map((raw,i)=>({id:'t'+i,raw}))))}", trips)
         pg.reload(wait_until='load'); pg.wait_for_function('window.__tg'); pg.wait_for_timeout(130)
         if st: pg.evaluate("(k)=>{Object.assign(window.__tg.state,k);window.__tg.render()}", st); pg.wait_for_timeout(50)
+        # A long sheet needs a moment to slide in, and a click on where it will be hits nothing.
+        pg.wait_for_function("!document.querySelector('#sheet') || document.querySelector('#sheet').getBoundingClientRect().bottom <= innerHeight")
     for scene in SCENES:
         enter(scene); n = len(pg.evaluate(LIST)); seen = 0
         for k in range(n):
