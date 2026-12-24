@@ -79,7 +79,8 @@ jobs:
           npm ci
           npm run build
           npx cap sync android
-          node scripts/ci_seed_simulator.js android/app/src/main/assets/public/index.html
+          # Plain, because drawing the glass without a graphics card freezes the emulator
+          node scripts/ci_seed_simulator.js android/app/src/main/assets/public/index.html plain
           chmod +x android/gradlew
           cd android
           sh ../scripts/ci_retry.sh ./gradlew --version --no-daemon

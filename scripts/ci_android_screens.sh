@@ -23,7 +23,6 @@ for shot in 13 14; do
   timeout 60 adb shell "am start -W -a android.intent.action.SEND -t text/plain -n com.trainguard.app/.MainActivity --es android.intent.extra.TEXT 'PNR:1234567899,TRN:16629,DOJ:21-11-27,SL,KZK-CAN,DP:18:56,Boarding at KZK only,ANU MENON,S4 33,Fare:485'" > step.log 2>&1 || fail "Sharing failed"
   sleep 12
   timeout 60 adb exec-out screencap -p > "shots/$shot.png" 2> step.log || fail "Screenshot $shot failed"
-  timeout 20 adb shell uiautomator dump /sdcard/ui.xml > step.log 2>&1
-  timeout 20 adb shell cat /sdcard/ui.xml | grep -q "16629" && echo "::notice::Share $shot opened the ticket" || echo "::warning::Share $shot: the shared ticket isn't on screen"
+  timeout 20 adb logcat -d 2>/dev/null | grep "CI screen:" | tail -n 1 | grep -q "16629 | Is this your train" && echo "::notice::Share $shot opened the ticket" || echo "::warning::Share $shot: $(timeout 20 adb logcat -d 2>/dev/null | grep 'CI screen:' | tail -n 1 | cut -c1-200)"
   timeout 20 adb shell am force-stop com.trainguard.app
 done
