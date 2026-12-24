@@ -11,6 +11,6 @@ localStorage.setItem('trainguard_trips_v2', JSON.stringify([{ id: 'ci', raw: ${J
 setTimeout(() => document.querySelector('#tab-journey').click(), 40000);
 setTimeout(() => document.querySelector('#tab-safety').click(), 80000);
 // Android's log carries what's on screen, because a screenshot can't be read without a GitHub login.
-setInterval(() => console.log('CI screen: ' + (document.querySelector('#sheet .rb .no') || document.querySelector('.view.on .hero-no,.view.on h1') || {}).textContent + ' | ' + (document.querySelector('#sheet h2') || {}).textContent), 3000);
+setInterval(() => console.log('CI screen: ' + (document.querySelector('#sheet .rb .no') || document.querySelector('.view.on .hero-no,.view.on h1') || {}).textContent + ' | ' + (document.querySelector('#sheet h2') || {}).textContent), 1000);
 </script>${process.argv[3] === 'plain' ? '<style>*{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;animation:none!important;transition:none!important}</style>' : ''}`;
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<head>', `<head>${seed}`));
