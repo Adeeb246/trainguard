@@ -1,4 +1,5 @@
-// Adds the trains in data/extra-trains.json to data/timetable.json, because the community feed leaves some out.
+// Adds the trains in data/extra-trains.json to data/timetable.json, because the community feed leaves some out,
+// and gives a few big stations the names people know them by, such as Chennai Central.
 // Safe to run again. Run it after scripts/build_timetable.py, which starts the timetable from scratch.
 //
 // A stop reads "CODE arrives leaves", in the order the train calls. A time earlier than the one before it is the next day.
@@ -32,6 +33,10 @@ function record(extra, stations) {
 
 function addExtras(tt, extras) {
   const stations = new Map(tt.st.map((s, i) => [s[0], i]));
+  for (const [code, name] of Object.entries(extras.stationNames)) {
+    if (!stations.has(code)) throw new Error(`No station has the code ${code}`);
+    tt.st[stations.get(code)][1] = name;
+  }
   for (const [no, extra] of Object.entries(extras.trains)) {
     try { tt.tr[no] = record(extra, stations); } catch (e) { throw new Error(`Train ${no}: ${e.message}`); }
   }

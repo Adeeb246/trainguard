@@ -332,6 +332,8 @@ function viewEmpty() {
     </ul>
     <p class="fine">${esc(L('privacy'))}</p></div>`;
 }
+// A word like Thiruvananthapuram needs smaller letters to stay in one piece.
+const longName = name => name.split(' ').some(w => w.length > 12) ? 'long' : '';
 // The code goes beside the time, except where the code is all we have.
 const code2 = (code, name) => code && code !== name ? `<i>${esc(code)}</i>` : '';
 // The nearest train going the same way, in words someone can act on: how far apart, then which one.
@@ -356,9 +358,9 @@ function viewPass() {
     </div>
     <div class="pb">
       <div class="route">
-        <div class="stn"><b lang="en">${esc(t.fromName)}</b><span>${code2(t.fromStn, t.fromName)}${t.time ? esc(fmt(t.time)) : `<button class="readfix" data-act="editTime">${esc(L('unreadTap'))}</button>`}</span></div>
+        <div class="stn"><b lang="en" class="${longName(t.fromName)}">${esc(t.fromName)}</b><span>${code2(t.fromStn, t.fromName)}${t.time ? `<em>${esc(fmt(t.time))}</em>` : `<button class="readfix" data-act="editTime">${esc(L('unreadTap'))}</button>`}</span></div>
         <div class="line">${t.facts?.durMin != null ? `<em>${esc(durText(t.facts.durMin * 60000))}</em>` : ''}</div>
-        <div class="stn r"><b lang="en">${esc(t.toName)}</b><span>${code2(t.toStn, t.toName)}${t.arrivalDate ? esc(atTime(t.arrivalDate)) : esc(L('timeUnknown'))}</span></div>
+        <div class="stn r"><b lang="en" class="${longName(t.toName)}">${esc(t.toName)}</b><span>${code2(t.toStn, t.toName)}${t.arrivalDate ? `<em>${esc(atTime(t.arrivalDate))}</em>` : esc(L('timeUnknown'))}</span></div>
       </div>
       <div class="tiles">
         <div class="tile"><span class="k">${esc(L('coach'))}</span><span class="v">${esc(t.unreserved ? 'GEN' : p.coach || '—')}</span><span class="s">${esc(t.unreserved ? L('genWhere') : p.coach ? t.className || '' : code === 'WL' || code === 'CAN' ? L('noSeat') : L('seatUnknown'))}</span></div>
@@ -963,8 +965,10 @@ function chrome() {
 function fitTabs() {
   document.querySelectorAll('.tab span').forEach(s => {
     s.style.fontSize = '';
-    // A little under the exact fit, because browsers round the widths and would still cut the last letters.
-    if (s.scrollWidth >= s.clientWidth) s.style.fontSize = `${Math.max(8.5, 11 * s.clientWidth / s.scrollWidth - .4).toFixed(1)}px`;
+    // scrollWidth is rounded, and half a pixel too wide is enough for the browser to cut the last letters.
+    const text = document.createRange(); text.selectNodeContents(s);
+    const need = text.getBoundingClientRect().width, room = s.getBoundingClientRect().width;
+    if (need > room + .2) s.style.fontSize = `${Math.max(8.5, 11 * room / need - .1).toFixed(2)}px`;
   });
 }
 function placeLens() {
@@ -1134,7 +1138,9 @@ function typeBody() {
 /* Checks the form. Returns the record's fields, or null with a message beside each thing to fix. */
 function readForm() {
   const f = state.form, err = f.err = {}, stops = stopsOf(f.no);
-  const from = stops ? f.from : f.from || resolveStation(f.fromText), to = stops ? f.to : f.to || resolveStation(f.toText);
+  // Without the timetable there's nothing to look names up in, so a code is taken as typed.
+  const typed = (code, text) => code || resolveStation(text) || (!TT && /^[A-Z]{1,5}$/.test(text.trim().toUpperCase()) ? text.trim().toUpperCase() : null);
+  const from = stops ? f.from : typed(f.from, f.fromText), to = stops ? f.to : typed(f.to, f.toText);
   const coach = f.coach.toUpperCase().replace(/[\s-]/g, ''), berth = String(f.berth).trim(), num = parseInt(f.num, 10), pnr = f.pnr.replace(/\D/g, '');
   if (!/^\d{5}$/.test(f.no)) err.no = L('payErrNo');
   if (!from || !to || from === to) err.route = L('tyErrStations');

@@ -1,5 +1,14 @@
 {
  "about": "Trains the community feed leaves out, copied by hand on 24 December 2026 from the two public timetable sites named in each entry. Run scripts/add_extra_trains.js after changing this file.",
+ "stationNames": {
+  "MAS": "Chennai Central",
+  "CSMT": "Mumbai CSMT",
+  "LTT": "Lokmanya Tilak Terminus",
+  "SBC": "KSR Bengaluru",
+  "SMVB": "SMVT Bengaluru",
+  "KOAA": "Kolkata Terminal",
+  "UAM": "Ooty (Udagamandalam)"
+ },
  "trains": {
   "12431": {
    "name": "TVC NZM Rajdhani Express",
