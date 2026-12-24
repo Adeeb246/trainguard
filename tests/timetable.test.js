@@ -1,6 +1,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { record } = require('../scripts/add_extra_trains');
 const { ttTrainFacts, ttTrainsNear, ttStation, ttFindStations, ttBetween, ttSchedule, ttLocate, ttKind } = require('../src/timetable');
 
 const tt = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'timetable.json'), 'utf8'));
@@ -79,6 +80,10 @@ assert.deepStrictEqual(ttFindStations(tt, '  '), []);
 for (const [typed, code] of [['Kozhikode', 'CLT'], ['Calicut', 'CLT'], ['Trivandrum', 'TVC'], ['Thrissur', 'TCR'], ['Bangalore', 'SBC'], ['Chennai Central', 'MAS'], ['Mumbai CST', 'CSMT'], ['Cochin', 'ERS'], ['Kolkata', 'HWH']]) {
   assert.strictEqual(ttFindStations(tt, typed)[0]?.code, code, `"${typed}" should find ${code}, got ${JSON.stringify(ttFindStations(tt, typed, 3))}`);
 }
+for (const [typed, code] of [['Ooty', 'UAM'], ['Goa', 'MAO'], ['Kasargod', 'KGQ'], ['Allahabad', 'PRYJ'], ['Delhi', 'NDLS'], ['Mumbai', 'CSMT'], ['Chennai', 'MAS'], ['Bengaluru', 'SBC'], ['Hyderabad', 'HYB'], ['Kochi', 'ERS'], ['Kovai', 'CBE'], ['Kazhakoottam', 'KZK'], ['Gurugram', 'GGN'], ['Simla', 'SML'], ['Pondy', 'PDY']]) {
+  assert.strictEqual(ttFindStations(tt, typed)[0]?.code, code, `"${typed}" should find ${code}, got ${JSON.stringify(ttFindStations(tt, typed, 3))}`);
+}
+assert.ok(['NDLS', 'DLI', 'NZM', 'ANVT'].every(c => ttFindStations(tt, 'delhi').some(s => s.code === c)), 'a city shows all its big stations');
 assert.strictEqual(ttFindStations(tt, 'Chennai Egmore')[0].code, 'MS', 'a real name still beats a city alias');
 
 // Trains between two stations on a day, the way people plan a trip
@@ -130,5 +135,19 @@ assert.deepStrictEqual(flags(kind('16549')), [false, false, true], 'a UR DEMU is
 assert.deepStrictEqual(flags(kind('12686')), [false, true, false], 'MAQ MAS Superfast');
 assert.deepStrictEqual(flags(kind('16630')), [false, false, false], 'Malabar is an ordinary express');
 assert.deepStrictEqual(flags(kind('11115')), [false, false, false], 'a MEMU');
+
+// However the timetable spells them, a general ticket is no use on these
+for (const name of ['KGQ Vandebharat', 'TVC Vande Bharat Express', 'LJN Garibrath', 'AII CDG G RATH', 'TPTY Hamsafar', 'DURG Humsfar', 'PUNE Durnto Express', 'BSP Rajdhni Express', 'BSP NDLS RAJ EX', 'SBIB NDLS RAJ', 'KLK Shatabadi', 'DDN Shtbdi Express', 'AII NDLS Shatbi', 'Gatimaan Express', 'YPR TVCN AC Express', 'TVC AC Superfast Express']) assert.ok(ttKind('12345', name).reserved, `${name} is reserved only`);
+for (const name of ['Amrit Bharat Express', 'Janshatabdi Express', 'JAN Shatabdi', 'JANA Satabdi EX', 'DDN Janshtbdi', 'Trishatabdi Express', 'RAJ S Krnti Express', 'Rajya RANI Express', 'Prayagraj Express', 'Swaraj Express', 'KYI-SDAH AC EMU Local', 'Saurashtra MAIL', 'Garib Nawaz Express', 'Kochuveli Express']) assert.ok(!ttKind('12345', name).reserved, `${name} has general coaches`);
+for (const no of ['20631', '20632', '20633', '20634', '12431', '12432', '12617', '16346'].filter(n => tt.tr[n])) assert.strictEqual(kind(no).reserved, !['12617', '16346'].includes(no), no);
+
+// Trains the community feed leaves out. If this fails after a refresh, run scripts/add_extra_trains.js.
+const extras = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'extra-trains.json'), 'utf8')).trains;
+const ids = new Map(tt.st.map((s, i) => [s[0], i]));
+for (const no in extras) assert.deepStrictEqual(tt.tr[no], record(extras[no], ids), `${no} isn't in the timetable as data/extra-trains.json has it`);
+assert.deepStrictEqual(Object.keys(extras).filter(no => ['12081', '12082', '12301', '12302', '12431', '12432', '20633', '22439', '22440'].includes(no)).length, 9);
+const rajdhani = ttTrainFacts(tt, { trainNo: '12431', fromStn: 'CAN', toStn: 'NZM', time: null, dateISO: '2027-01-06' });
+assert.deepStrictEqual([rajdhani.dep, rajdhani.arr, rajdhani.runs], ['03:15', '12:30', true], 'leaves Kannur early on Wednesday, the day after it leaves Thiruvananthapuram');
+assert.strictEqual(ttTrainFacts(tt, { trainNo: '20633', fromStn: 'CAN', toStn: 'TVC', time: null, dateISO: '2027-01-07' }).runs, false, 'no Vande Bharat on Thursdays');
 
 console.log('timetable: all checks passed');

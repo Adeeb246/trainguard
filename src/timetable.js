@@ -119,11 +119,15 @@ function ttTrainsNear(tt, ticket) {
 }
 
 // Names people type that the timetable spells differently: old names, new names and its own official ones.
+// A city with several stations lists its main one first.
 const TT_ALIASES = {
-  CALICUT: 'CLT', TRIVANDRUM: 'TVC', COCHIN: 'ERS', KOCHI: 'ERS', ALLEPPEY: 'ALLP', QUILON: 'QLN', TRICHUR: 'TCR', PALGHAT: 'PGT',
-  CANNANORE: 'CAN', TELLICHERRY: 'TLY', BADAGARA: 'BDJ', MANGALURU: 'MAQ', BANGALORE: 'SBC', BENGALURU: 'SBC', MYSURU: 'MYS',
-  CHENNAI: 'MAS', 'CHENNAI CENTRAL': 'MAS', MADRAS: 'MAS', MUMBAI: 'CSMT', 'MUMBAI CST': 'CSMT', BOMBAY: 'CSMT', CALCUTTA: 'HWH', KOLKATA: 'HWH', BARODA: 'BRC',
-  BENARES: 'BSB', BANARAS: 'BSB', TRICHY: 'TPJ', TIRUCHIRAPPALLI: 'TPJ', POONA: 'PUNE', VIZAG: 'VSKP'
+  CALICUT: 'CLT', TRIVANDRUM: 'TVC', THAMPANOOR: 'TVC', COCHIN: ['ERS', 'ERN'], KOCHI: ['ERS', 'ERN'], ALLEPPEY: 'ALLP', QUILON: 'QLN', TRICHUR: 'TCR', PALGHAT: 'PGT',
+  CANNANORE: 'CAN', TELLICHERRY: 'TLY', BADAGARA: 'BDJ', KASARGOD: 'KGQ', KAZHAKOOTTAM: 'KZK', KAZHAKUTTAM: 'KZK', KAZHAKKOOTTAM: 'KZK', MANGALURU: ['MAQ', 'MAJN'],
+  BANGALORE: ['SBC', 'SMVB', 'YPR', 'BNC'], BENGALURU: ['SBC', 'SMVB', 'YPR', 'BNC'], MYSURU: 'MYS', OOTY: 'UAM', UDHAGAMANDALAM: 'UAM', KOVAI: 'CBE',
+  CHENNAI: ['MAS', 'MS', 'TBM'], 'CHENNAI CENTRAL': 'MAS', MADRAS: ['MAS', 'MS'], TRICHY: 'TPJ', TIRUCHIRAPPALLI: 'TPJ', PONDY: 'PDY', PONDICHERRY: 'PDY', PUDUCHERRY: 'PDY',
+  GOA: ['MAO', 'VSG', 'THVM', 'KRMI'], MARGAO: 'MAO', MUMBAI: ['CSMT', 'MMCT', 'LTT', 'BDTS', 'DDR'], 'MUMBAI CST': 'CSMT', BOMBAY: ['CSMT', 'MMCT', 'LTT', 'BDTS', 'DDR'], POONA: 'PUNE', BARODA: 'BRC',
+  DELHI: ['NDLS', 'DLI', 'NZM', 'ANVT', 'DEE'], GURUGRAM: 'GGN', SIMLA: 'SML', ALLAHABAD: 'PRYJ', BENARES: 'BSB', BANARAS: 'BSB',
+  CALCUTTA: ['HWH', 'SDAH', 'KOAA'], KOLKATA: ['HWH', 'SDAH', 'KOAA'], HYDERABAD: ['HYB', 'SC', 'KCG'], VIZAG: 'VSKP'
 };
 // Letters only, with doubled letters made single, so "Kozhikode" finds the timetable's "Kozhikkode".
 const ttLoose = s => String(s).toUpperCase().replace(/[^A-Z]/g, '').replace(/(.)\1+/g, '$1');
@@ -138,28 +142,32 @@ function ttFindStations(tt, text, limit = 6) {
     tt.loose = tt.st.map(s => ttLoose(s[1]));
   }
   // A common name typed in full ("chennai"), its start ("trivan"), or it plus more words ("mumbai central").
-  const aliasExact = new Set(), aliasStart = new Set(), aliasWhole = new Set();
-  if (lq.length >= 3) for (const [k, code] of Object.entries(TT_ALIASES)) {
-    const lk = ttLoose(k);
-    if (lk === lq) aliasExact.add(code); else if (lk.startsWith(lq)) aliasStart.add(code); else if (lq.startsWith(lk)) aliasWhole.add(code);
+  const aliasExact = new Map(), aliasStart = new Set(), aliasWhole = new Set();
+  if (lq.length >= 3) for (const [k, codes] of Object.entries(TT_ALIASES)) {
+    const lk = ttLoose(k), list = [].concat(codes);
+    // Typing the whole name of a city keeps its stations in the order above.
+    if (lk === lq) list.forEach((code, i) => aliasExact.set(code, i - list.length)); else if (lk.startsWith(lq)) list.forEach(code => aliasStart.add(code)); else if (lq.startsWith(lk)) list.forEach(code => aliasWhole.add(code));
   }
   const out = [];
   tt.st.forEach((s, i) => {
     const name = s[1].toUpperCase();
     const rank = s[0] === q || name === q || aliasExact.has(s[0]) ? 0 : name.startsWith(q) || aliasStart.has(s[0]) ? 1 : s[0].startsWith(q) || aliasWhole.has(s[0]) ? 2
       : name.includes(q) ? 3 : lq.length >= 3 && tt.loose[i].includes(lq) ? 4 : -1;
-    if (rank !== -1) out.push({ rank, calls: tt.calls[i], code: s[0], name: s[1] });
+    if (rank !== -1) out.push({ rank, order: aliasExact.get(s[0]) ?? 0, calls: tt.calls[i], code: s[0], name: s[1] });
   });
-  return out.sort((a, b) => a.rank - b.rank || b.calls - a.calls).slice(0, limit).map(({ code, name }) => ({ code, name }));
+  return out.sort((a, b) => a.rank - b.rank || a.order - b.order || b.calls - a.calls).slice(0, limit).map(({ code, name }) => ({ code, name }));
 }
 
 /**
  * What an unreserved (general) ticket holder needs to know about a train, from its name and number.
  * Reserved-only trains have no general coaches. On superfast trains a general ticket needs the superfast charge.
  */
+// The timetable spells these names many ways: "KGQ Vandebharat", "LJN Garibrath", "AII CDG G RATH", "HWH RAJ Express", "KLK Shatabadi".
+const TT_RESERVED = /\b(?:Rajdhani|Raj?dhn?i|Vande?\s*Bh?ara?t|Tejas|H[ua]msa?fa?r|Shri\s+Shakti|G(?:arib)?\s*Rath|Dur[oa]?nto|Gatimaan)\b|\bRAJ(?:\s+(?:EX|EXP|Express))?$/i;
 function ttKind(no, name) {
-  const n = String(name || '');
-  const reserved = /\b(Rajdhani|Vande Bharat|Tejas|Humsafar|Garib Rath|Duronto)\b/i.test(n) || (/\bShatabdi\b/i.test(n) && !/\bJan\s+Shatabdi\b/i.test(n));
+  const n = String(name || '').trim();
+  const reserved = TT_RESERVED.test(n) || (/\b(?:Sh?a?ta?ba?d?i|SHT)\b/i.test(n) && !/\bJANA?\s+S/i.test(n))
+    || (/\bAC\s+(?:EX|EXP|Express|Superfast|SF)\b/i.test(n) && !/\b(?:EMU|Local|Passenger)\b/i.test(n));
   return {
     reserved,
     allGeneral: !reserved && (/\bAntyodaya\b/i.test(n) || /\bUR\b/.test(n)),

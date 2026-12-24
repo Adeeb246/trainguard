@@ -1,6 +1,7 @@
 """Builds data/timetable.json from the community Indian Railways GTFS feed. Run by hand to refresh it:
 
     python scripts/build_timetable.py [feed.zip url] [snapshot date]
+    node scripts/add_extra_trains.js
 
 Feed: https://mobilitydatabase.org/feeds/gtfs/mdb-2867 (produced by github.com/Neo2308/indianrailways-gtfs).
 It is unofficial and states no licence, so check that before any store listing.

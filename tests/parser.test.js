@@ -99,6 +99,47 @@ assert.strictEqual(arrivalOnly.time, '20:55', 'departure, not arrival');
 const twoTimes = parseTicketText('PNR:1234567890,TRN:16630,DOJ:16-11-26,CAN-KZK,07:25,20:55,S2 3,');
 assert.strictEqual(twoTimes.time, null, 'two unlabelled times are ambiguous');
 
+// IRCTC also writes statuses with slashes. A waitlist it can't read would let someone set off without a seat.
+for (const [token, code, number] of [['WL/12', 'WL', 12], ['GNWL/28', 'WL', 28], ['TQWL/28', 'WL', 28], ['TQWL 28', 'WL', 28], ['PQWL12', 'WL', 12], ['RAC/12', 'RAC', 12],
+  ['GNWL/28/WL/12', 'WL', 12], ['GNWL 12/RAC 5', 'RAC', 5], ['RAC 5/CNF/S2/35', 'CNF', null]]) {
+  const now = parseTicketText(sms(`ANU MENON,${token},`));
+  assert.strictEqual(now.status?.code, code, token);
+  assert.strictEqual(now.status.number, number, token);
+  assert.strictEqual(now.passengers.length, 1, token);
+  assert.strictEqual(now.passengers[0].name, 'ANU MENON', token);
+}
+for (const [token, berth, type] of [['S2/35', '35', 'UB'], ['S2/35/LB', '35', 'LB'], ['CNF/S2/35/UB', '35', 'UB'], ['CNF S2 35', '35', 'UB'], ['CNF,S2,35', '35', 'UB']]) {
+  const at = parseTicketText(sms(`ANU MENON,${token},`));
+  assert.deepStrictEqual([at.coach, at.berthNo, at.berthType, at.status.code, at.passengers.length], ['S2', berth, type, 'CNF', 1], token);
+}
+const history = 'PNR:1234567890,TRN:16630,DOJ:16-11-26,CAN-KZK. Booking Status: GNWL 28 Current Status: ';
+assert.strictEqual(parseTicketText(`${history}WL 12`).status.number, 12, 'the current status, not the one when booked');
+assert.strictEqual(parseTicketText(`${history}CNF S2 35`).berthNo, '35', 'a cleared waitlist has a berth');
+assert.strictEqual(parseTicketText('PNR:1234567890,TRN:16630,DOJ:16-11-26,GNWL/RLWL,CAN-KZK,WL 3').fromStn, 'CAN', 'a waitlist code is not a station');
+
+// Six stations have a one-letter code
+const raipur = parseTicketText('PNR:1234567890,TRN:12129,DOJ:16-11-26,SL,R-HWH,DP:20:55,Boarding at R only,\nANU MENON,S2 3,');
+assert.deepStrictEqual([raipur.fromStn, raipur.toStn], ['R', 'HWH']);
+assert.strictEqual(parseTicketText('PNR:1234567890,TRN:12129,DOJ:16-11-26,G-BSP,S2 3,').fromStn, 'G');
+assert.strictEqual(parseTicketText('PNR:1234567890,TRN:12129,DOJ:16-11-26,E-BSP,S2 3,').fromStn, null, 'no station has the code E');
+
+// The confirmation email, in the ways phones copy its table. All details are made up.
+const mail = (rows, sep = ' ') => ['PNR No. : 1234567890', 'Train No. / Name : 16347 / MANGALORE EXP', 'Quota : GENERAL (GN)', 'Transaction ID : 100009999999999', 'Date & Time of Booking : 21-Dec-2026 10:02:41 HRS', 'Class : SLEEPER CLASS (SL)',
+  'From : KANNUR (CAN)', 'Date of Journey : 28-Dec-2026', 'To : MANGALORE CNTL (MAQ)', 'Boarding At : KASARAGOD (KGQ)', 'Date Of Boarding : 29-Dec-2026', 'Scheduled Departure* : 29-Dec-2026 07:58', 'Reservation Up to : MANGALORE CNTL (MAQ)', 'Scheduled Arrival : 29-Dec-2026 09:10',
+  'Passenger Details :', 'Sl. No. Name Age Gender Catering Service Option Status Coach Seat / Berth / WL No', ...rows, 'Ticket Fare : Rs. 260.0'].join(sep);
+const men = ['1 ANU MENON 30 Female N/A CNF S2 35', '2 RAVI MENON 34 Male N/A CNF S2 36'];
+for (const [how, text] of [['lines', mail(men, '\n')], ['one line', mail(men)], ['cells', mail(men, '\n').replace(/(CNF|S2|Female|Male|N\/A) /g, '$1\n')], ['tabs', mail(men, '\n').replace(/ : /g, '\t:\t')]]) {
+  const m = parseTicketText(text);
+  assert.deepStrictEqual([m.trainNo, m.trainName, m.fromStn, m.toStn, m.time, m.dateISO, m.classCode], ['16347', 'MANGALORE EXP', 'KGQ', 'MAQ', '07:58', '2026-12-29', 'SL'], how);
+  assert.deepStrictEqual(m.passengers.map(x => [x.name, x.coach, x.berthNo]), [['ANU MENON', 'S2', '35'], ['RAVI MENON', 'S2', '36']], how);
+  assert.deepStrictEqual(m.missing, [], how);
+}
+const mailWl = parseTicketText(mail(['1 ANU MENON 30 Female N/A GNWL  24'], '\n'));
+assert.deepStrictEqual([mailWl.status.code, mailWl.status.number, mailWl.coach, mailWl.berthNo], ['WL', 24, null, null]);
+const noDep = parseTicketText(mail(men, '\n').replace(/Scheduled (Departure|Arrival).*\n/g, ''));
+assert.strictEqual(noDep.time, null, 'the booking time is not a departure time');
+assert.strictEqual(parseTicketText('PNR 1234567890 Train 12617 CAN-NZM Journey Date 28 Dec 2026').dateISO, '2026-12-28');
+
 // Every passenger counts
 const named = parseTicketText(sms('ANU MENON,S2 3,\nRAVI MENON,S2 4,'));
 assert.strictEqual(named.passengers.length, 2);

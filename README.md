@@ -51,6 +51,7 @@ They can't prove how a real phone behaves, and they don't run in GitHub Actions.
 | `src/i18n.js` | All text, in all four languages |
 | `design-system/trainguard/MASTER.md` | Design rules and the reasons for them |
 | `scripts/build_timetable.py` | Refreshes the timetable from the community feed |
+| `data/extra-trains.json`, `scripts/add_extra_trains.js` | Trains the feed leaves out, checked by hand. Run the script after every refresh |
 | `scripts/render_icons.py` | Renders `icons/icon.svg` into every icon and splash screen |
 | `ios/`, `android/` | Native apps, built by GitHub Actions |
 | `gmail-addon/Code.gs` | Optional: turns IRCTC emails into calendar events |

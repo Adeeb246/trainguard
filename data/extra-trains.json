@@ -1,0 +1,125 @@
+{
+ "about": "Trains the community feed leaves out, copied by hand on 24 December 2026 from the two public timetable sites named in each entry. Run scripts/add_extra_trains.js after changing this file.",
+ "trains": {
+  "12431": {
+   "name": "TVC NZM Rajdhani Express",
+   "days": ["Tue", "Thu", "Fri"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "etrain.info, totaltraininfo.com",
+   "stops": ["TVC - 19:15", "QLN 20:11 20:13", "ALLP 21:33 21:35", "ERS 22:30 22:35", "TCR 23:48 23:50", "SRR 00:45 00:50", "CLT 01:57 02:00", "CAN 03:12 03:15", "KGQ 04:14 04:15", "MAJN 05:20 05:25", "UD 06:40 06:42", "KAWR 09:00 09:02", "MAO 10:00 10:10", "SWV 11:30 11:32", "RN 13:55 14:00", "PNVL 17:52 17:55", "BSR 19:30 19:35", "ST 22:15 22:18", "BRC 23:51 23:59", "RTM 03:47 03:50", "KOTA 06:45 06:55", "NZM 12:30 -"]
+  },
+  "12432": {
+   "name": "NZM TVC Rajdhani Express",
+   "days": ["Tue", "Wed", "Sun"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "etrain.info, railyatri.in",
+   "stops": ["NZM - 06:16", "KOTA 10:45 10:55", "RTM 14:02 14:05", "BRC 17:27 17:37", "ST 19:14 19:17", "BSR 21:40 21:45", "PNVL 22:57 23:00", "RN 03:05 03:10", "SWV 05:10 05:12", "MAO 07:05 07:15", "KAWR 08:08 08:10", "UD 10:40 10:42", "MAJN 12:05 12:10", "KGQ 12:49 12:50", "CAN 13:57 14:00", "CLT 15:17 15:20", "SRR 16:55 17:00", "TCR 17:48 17:50", "ERS 19:15 19:20", "ALLP 20:32 20:35", "QLN 21:53 21:55", "TVC 23:35 -"]
+  },
+  "12081": {
+   "name": "CAN TVC Jan Shatabdi Express",
+   "days": ["Mon", "Tue", "Thu", "Fri", "Sat"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "etrain.info, railyatri.in",
+   "stops": ["CAN - 04:50", "TLY 05:09 05:10", "BDJ 05:27 05:28", "CLT 06:07 06:10", "TIR 06:44 06:45", "SRR 07:30 07:35", "TCR 08:13 08:15", "AWY 08:48 08:50", "ERN 09:30 09:33", "KTYM 10:25 10:28", "CGY 10:44 10:45", "TRVL 10:55 10:56", "CNGR 11:07 11:08", "MVLK 11:19 11:20", "KYJ 11:30 11:32", "QLN 12:20 12:23", "TVC 14:10 -"]
+  },
+  "12082": {
+   "name": "TVC CAN Jan Shatabdi Express",
+   "days": ["Mon", "Wed", "Thu", "Fri", "Sun"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "etrain.info, railyatri.in",
+   "stops": ["TVC - 14:50", "QLN 15:45 15:47", "KYJ 16:22 16:23", "MVLK 16:32 16:33", "CNGR 16:43 16:45", "TRVL 16:54 16:55", "CGY 17:03 17:04", "KTYM 17:32 17:35", "ERN 19:00 19:03", "AWY 19:19 19:21", "TCR 20:18 20:20", "SRR 21:10 21:15", "TIR 21:54 21:55", "CLT 22:37 22:40", "BDJ 23:14 23:15", "TLY 23:34 23:35", "CAN 00:50 -"]
+  },
+  "20633": {
+   "name": "KGQ TVC Vande Bharat Express",
+   "days": ["Mon", "Tue", "Wed", "Fri", "Sat", "Sun"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "railyatri.in, ixigo.com",
+   "stops": ["KGQ - 14:30", "CAN 15:28 15:30", "CLT 16:28 16:30", "SRR 17:28 17:30", "TCR 18:00 18:03", "ERN 19:12 19:15", "KTYM 20:10 20:13", "CNGR 20:44 20:46", "QLN 21:32 21:34", "TVC 22:40 -"]
+  },
+  "12301": {
+   "name": "HWH NDLS Rajdhani Express",
+   "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "railyatri.in, ixigo.com",
+   "stops": ["HWH - 16:50", "ASN 18:47 18:49", "DHN 19:55 20:00", "PNME 20:30 20:32", "GAYA 22:32 22:35", "DDU 00:43 00:50", "PRYJ 02:43 02:45", "CNB 04:45 04:50", "NDLS 10:05 -"]
+  },
+  "12302": {
+   "name": "NDLS HWH Rajdhani Express",
+   "days": ["Mon", "Tue", "Wed", "Thu", "Sat", "Sun"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "etrain.info, totaltraininfo.com",
+   "stops": ["NDLS - 16:50", "CNB 21:32 21:37", "PRYJ 23:41 23:43", "DDU 01:35 01:45", "GAYA 03:57 04:00", "PNME 05:43 05:45", "DHN 06:33 06:38", "ASN 07:18 07:20", "HWH 09:55 -"]
+  },
+  "22439": {
+   "name": "NDLS SVDK Vande Bharat Express",
+   "days": ["Mon", "Tue", "Thu", "Fri", "Sat", "Sun"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "etrain.info, railyatri.in",
+   "stops": ["NDLS - 06:00", "UMB 08:10 08:12", "LDH 09:19 09:21", "JRC 10:00 10:02", "PTKC 11:15 11:17", "JAT 12:43 12:45", "SVDK 14:20 -"]
+  },
+  "22440": {
+   "name": "SVDK NDLS Vande Bharat Express",
+   "days": ["Mon", "Tue", "Thu", "Fri", "Sat", "Sun"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "etrain.info, railyatri.in",
+   "stops": ["SVDK - 14:55", "JAT 16:10 16:12", "PTKC 17:29 17:31", "JRC 18:51 18:53", "LDH 19:34 19:36", "UMB 20:54 20:56", "NDLS 23:10 -"]
+  },
+  "26651": {
+   "name": "SBC ERS Vande Bharat Express",
+   "days": ["Mon", "Tue", "Thu", "Fri", "Sat", "Sun"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "railyatri.in, ixigo.com",
+   "stops": ["SBC - 05:10", "KJM 05:28 05:30", "SA 08:02 08:05", "ED 08:52 08:55", "TUP 09:28 09:30", "CBE 10:12 10:15", "PGT 11:13 11:15", "TCR 12:28 12:30", "ERS 13:50 -"]
+  },
+  "26652": {
+   "name": "ERS SBC Vande Bharat Express",
+   "days": ["Mon", "Tue", "Thu", "Fri", "Sat", "Sun"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "railyatri.in, confirmtkt.com",
+   "stops": ["ERS - 14:20", "TCR 15:17 15:20", "PGT 16:20 16:22", "CBE 17:17 17:20", "TUP 17:58 18:00", "ED 18:37 18:40", "SA 19:22 19:25", "KJM 22:23 22:25", "SBC 23:00 -"]
+  },
+  "22651": {
+   "name": "MAS PGT Superfast Express",
+   "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "etrain.info, railyatri.in",
+   "stops": ["MAS - 21:30", "TRL 22:08 22:10", "AJJ 22:33 22:35", "KPD 23:28 23:30", "GYM 23:50 23:52", "JTJ 00:58 01:00", "MAP 01:39 01:40", "SA 02:35 02:40", "RASP 03:09 03:10", "NMKL 03:34 03:35", "MONR 03:54 03:55", "KRR 04:18 04:20", "DG 05:30 05:35", "ODC 06:01 06:03", "PLNI 06:25 06:30", "UDT 06:58 07:00", "POY 07:35 07:40", "KLGD 08:06 08:07", "PGTN 08:25 08:30", "PGT 09:10 -"]
+  },
+  "12673": {
+   "name": "Cheran Superfast Express",
+   "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "railyatri.in, confirmtkt.com",
+   "stops": ["MAS - 22:00", "AJJ 22:53 22:55", "KPD 23:43 23:45", "JTJ 01:03 01:05", "SA 02:42 02:45", "ED 03:45 03:50", "TUP 04:33 04:35", "CBF 05:29 05:30", "CBE 06:00 -"]
+  },
+  "22641": {
+   "name": "TVC SHM Superfast Express",
+   "days": ["Thu", "Sat"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "etrain.info, railyatri.in",
+   "stops": ["TVC - 16:55", "QLN 17:50 17:53", "KYJ 18:33 18:35", "HAD 18:54 18:55", "AMPA 19:29 19:30", "ALLP 19:52 19:55", "SRTL 20:14 20:15", "ERS 20:55 21:00", "AWY 21:22 21:24", "TCR 22:13 22:16", "PGT 00:07 00:10", "CBE 01:30 01:35", "TUP 02:15 02:20", "ED 03:10 03:15", "SA 04:05 04:10", "JTJ 05:58 06:00", "KPD 07:05 07:20", "PER 09:10 09:15", "OGL 13:38 13:40", "BZA 15:50 16:00", "RJY 18:08 18:10", "VSKP 21:25 21:45", "VZM 22:38 22:40", "CHE 23:28 23:30", "PSA 00:38 00:40", "BAM 01:30 01:35", "BALU 02:27 02:29", "KUR 03:20 03:30", "BBS 04:05 04:10", "CTC 04:45 04:50", "JJKR 05:43 05:45", "BHC 06:32 06:34", "BLS 07:20 07:22", "KGP 09:00 09:05", "MCA 09:56 09:58", "SRC 10:40 10:42", "SHM 12:30 -"]
+  },
+  "22643": {
+   "name": "ERS PNBE Superfast Express",
+   "days": ["Mon", "Tue"],
+   "from": 20261201,
+   "until": 20270830,
+   "checked": "railyatri.in, confirmtkt.com",
+   "stops": ["ERS - 17:20", "AWY 17:43 17:45", "TCR 18:33 18:36", "PGT 20:12 20:15", "CBE 21:40 21:45", "TUP 22:28 22:30", "ED 23:15 23:20", "SA 00:17 00:20", "JTJ 02:03 02:05", "KPD 03:10 03:25", "PER 05:05 05:10", "OGL 10:18 10:20", "BZA 12:50 13:00", "RJY 15:18 15:20", "VSKP 19:05 19:25", "VZM 20:15 20:20", "CHE 21:08 21:10", "PSA 22:08 22:10", "BAM 23:15 23:20", "BALU 00:13 00:15", "KUR 01:15 01:25", "BBS 01:50 01:55", "CTC 02:25 02:30", "JJKR 03:18 03:20", "BHC 04:18 04:20", "BLS 05:07 05:09", "JER 05:55 05:57", "HIJ 06:45 06:55", "MDN 07:53 07:55", "VSU 09:06 09:08", "BQA 09:35 09:40", "ADRA 11:10 11:15", "BURN 12:10 12:11", "ASN 13:00 13:10", "CRJ 13:32 13:34", "JMT 13:47 13:49", "MDP 14:15 14:17", "JSME 14:37 14:39", "JAJ 16:15 16:20", "KIUL 17:00 17:02", "MKA 17:31 17:33", "BKP 18:09 18:11", "PNC 18:40 18:45", "RJPB 18:55 18:57", "PNBE 20:00 -"]
+  }
+ }
+}
