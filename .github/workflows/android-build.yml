@@ -60,6 +60,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 33, 34]
     steps:
       - uses: actions/checkout@v4
 
@@ -95,7 +99,7 @@ jobs:
       - name: Install, launch and screenshot
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -113,5 +117,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Android-Emulator-Screenshots
+          name: Android-Emulator-Screenshots-${{ matrix.api }}
           path: shots
